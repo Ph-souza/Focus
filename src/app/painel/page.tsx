@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useAdminMetrics, AdminUserRecord } from '../../hooks/useAdminMetrics';
 import { useMercadoPagoMetrics } from '../../hooks/useMercadoPagoMetrics';
 import { DAY, telemetry, TelemetryItem } from './mockData';
+import { AdminInvitesTab } from './AdminInvitesTab';
 
 // Funções utilitárias de data e formatação em tempo real
 const nowMs = (): number => Date.now();
@@ -139,7 +140,7 @@ export default function PainelPage() {
   } = useMercadoPagoMetrics();
 
   // Estados principais da página reativa
-  const [activeTab, setActiveTab] = useState<'users' | 'infra' | 'finance'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'infra' | 'finance' | 'invites'>('users');
   const [activityWindow, setActivityWindow] = useState<number>(30);
   const [infraWindow, setInfraWindow] = useState<'today' | 'month'>('today');
   const [selectedUser, setSelectedUser] = useState<AdminUserRecord | null>(null);
@@ -177,9 +178,9 @@ export default function PainelPage() {
 
   const handleTabKeyDown = (
     e: React.KeyboardEvent<HTMLButtonElement>,
-    current: 'users' | 'infra' | 'finance'
+    current: 'users' | 'infra' | 'finance' | 'invites'
   ) => {
-    const tabs: ('users' | 'infra' | 'finance')[] = ['users', 'infra', 'finance'];
+    const tabs: ('users' | 'infra' | 'finance' | 'invites')[] = ['users', 'infra', 'finance', 'invites'];
     const index = tabs.indexOf(current);
     let nextIndex = index;
 
@@ -499,6 +500,31 @@ export default function PainelPage() {
               <path d="M3 10h18m-9 3v4m3-4v4m3-4v4" />
             </svg>
             Financeiro
+          </button>
+
+          <button
+            type="button"
+            className="tab"
+            role="tab"
+            id="tab-invites"
+            aria-controls="panel-invites"
+            aria-selected={activeTab === 'invites'}
+            tabIndex={activeTab === 'invites' ? 0 : -1}
+            data-tab="invites"
+            onClick={() => setActiveTab('invites')}
+            onKeyDown={(e) => handleTabKeyDown(e, 'invites')}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              aria-hidden="true"
+            >
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+            </svg>
+            Convites
           </button>
         </nav>
 
@@ -1084,6 +1110,18 @@ export default function PainelPage() {
               </table>
             </div>
           </section>
+        </div>
+
+        {/* ================= PAINEL 4: CONVITES ELITE VITALÍCIO ================= */}
+        <div
+          className="tab-panel"
+          role="tabpanel"
+          id="panel-invites"
+          aria-labelledby="tab-invites"
+          tabIndex={0}
+          hidden={activeTab !== 'invites'}
+        >
+          <AdminInvitesTab />
         </div>
 
         <footer className="bottom">
