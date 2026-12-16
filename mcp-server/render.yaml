@@ -1,0 +1,37 @@
+# ==============================================================================
+# RENDER BLUEPRINT — NEXUS FOCUS MCP SERVER (SERVIÇO ISOLADO, PLANO FREE)
+# Importe este arquivo em Render Dashboard > Blueprints ou crie um Web Service
+# apontando Root Directory = mcp-server (NÃO afeta o backend principal do Focus).
+# ==============================================================================
+services:
+  - type: web
+    name: nexus-focus-mcp
+    runtime: node
+    plan: free
+    region: oregon
+    rootDir: mcp-server
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MCP_JWT_SECRET
+        generateValue: true
+      - key: FIREBASE_PROJECT_ID
+        value: planner-com-ia-assistant
+      - key: FIREBASE_WEB_AUTH_DOMAIN
+        value: planner-com-ia-assistant.firebaseapp.com
+      - key: MCP_ALLOWED_ORIGINS
+        value: https://claude.ai,https://chatgpt.com,https://chat.openai.com,https://nexusfocus.web.app
+      - key: MCP_RATE_LIMIT_READ_PER_MIN
+        value: "60"
+      - key: MCP_RATE_LIMIT_WRITE_PER_MIN
+        value: "25"
+      # Defina manualmente no painel do Render (Secret):
+      - key: MCP_PUBLIC_URL
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_KEY
+        sync: false
+      - key: FIREBASE_WEB_API_KEY
+        sync: false
