@@ -5524,7 +5524,6 @@ Data e hora atual: ${new Date().toISOString()}`;
           lifetimeAccess: isLifetime,
           billingStatus: isLifetime ? "lifetime" : "active",
           subscriptionStatus: isLifetime ? "lifetime_active" : "active",
-          couponApplied: "NEXUSELITE",
           currentPrice: 0,
           paymentMethod: "invite_link",
           inviteCodeRedeemed: code,

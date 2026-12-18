@@ -3,7 +3,13 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import './painel.css';
 import { useAuth } from '../../contexts/AuthContext';
-import { useAdminMetrics, AdminUserRecord } from '../../hooks/useAdminMetrics';
+import {
+  useAdminMetrics,
+  AdminUserRecord,
+  isComplimentaryOrLifetime,
+  isPayingRecurring,
+  isInviteLinkUser,
+} from '../../hooks/useAdminMetrics';
 import { useMercadoPagoMetrics } from '../../hooks/useMercadoPagoMetrics';
 import { DAY, telemetry, TelemetryItem } from './mockData';
 import { AdminInvitesTab } from './AdminInvitesTab';
@@ -23,9 +29,6 @@ const date = (value: string | null | undefined): string => {
   }).format(parsed);
 };
 
-const paid = (user: AdminUserRecord): boolean =>
-  user.billingStatus === 'active' || user.billingStatus === 'lifetime';
-
 const isActive = (user: AdminUserRecord, days: number): boolean => {
   if (!user.lastActiveAt) return false;
   const last = stamp(user.lastActiveAt);
@@ -34,12 +37,12 @@ const isActive = (user: AdminUserRecord, days: number): boolean => {
 };
 
 const renewalDays = (user: AdminUserRecord): number => {
-  if (!user.nextRenewalAt || user.lifetimeAccess) return NaN;
+  if (!user.nextRenewalAt || isComplimentaryOrLifetime(user)) return NaN;
   return Math.round((stamp(user.nextRenewalAt) - nowMs()) / DAY);
 };
 
 const dueSoon = (user: AdminUserRecord): boolean => {
-  if (!paid(user) || user.lifetimeAccess) return false;
+  if (!isPayingRecurring(user)) return false;
   const d = renewalDays(user);
   return !Number.isNaN(d) && d >= 0 && d <= 7;
 };
@@ -76,8 +79,17 @@ function tenure(user: AdminUserRecord): string {
 }
 
 function status(user: AdminUserRecord): [css: string, label: string] {
-  if (user.lifetimeAccess || user.billingStatus === 'lifetime') {
-    return ['active', 'Vitalício · NEXUSELITE'];
+  if (isComplimentaryOrLifetime(user)) {
+    if (isInviteLinkUser(user)) {
+      return ['active', user.lifetimeAccess ? 'Vitalício · Convite' : 'Cortesia · Convite'];
+    }
+    if (user.role === 'admin' || user.role === 'admin_pro') {
+      return ['active', 'Vitalício · Admin'];
+    }
+    if (user.couponApplied === 'NEXUSELITE') {
+      return ['active', 'Vitalício · NEXUSELITE'];
+    }
+    return ['active', user.lifetimeAccess ? 'Vitalício · Cortesia' : 'Cortesia'];
   }
   if (user.billingStatus === 'none') return ['none', 'Sem assinatura'];
   if (user.billingStatus === 'active') {
@@ -88,6 +100,12 @@ function status(user: AdminUserRecord): [css: string, label: string] {
   if (user.billingStatus === 'overdue') return ['overdue', 'Em atraso'];
   return ['canceled', 'Encerrada'];
 }
+
+const percent = (ratio: number): string =>
+  new Intl.NumberFormat('pt-BR', {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  }).format(Number.isFinite(ratio) ? ratio : 0);
 
 const money = (cents: number): string =>
   new Intl.NumberFormat('pt-BR', {
@@ -128,6 +146,7 @@ export default function PainelPage() {
     totalUsers,
     activeUsersInWindow,
     subscriptions,
+    commercial,
     revenue,
     refresh,
   } = useAdminMetrics();
@@ -226,14 +245,13 @@ export default function PainelPage() {
   const usersSummary = useMemo(() => {
     const currentMonthPrefix = new Date().toISOString().slice(0, 7);
     const total = totalUsers;
-    const subs = subscriptions.totalActive;
+    const payingCount = subscriptions.payingRecurringCount;
+    const complimentaryCount = subscriptions.complimentaryOrLifetimeCount;
+    const inviteLinkCount = subscriptions.inviteLinkCount;
     const newCount = users.filter((u) => u.registeredAt.startsWith(currentMonthPrefix)).length;
     const activeCount = activeUsersInWindow(activityWindow);
-    const subscriptionRatio =
-      new Intl.NumberFormat('pt-BR', {
-        style: 'percent',
-        maximumFractionDigits: 0,
-      }).format(total ? subs / total : 0) + ' da base com assinatura ativa';
+    const commercialConversionLabel = `Conversão checkout: ${percent(commercial.conversionRate)} (${commercial.payingRecurringCount}/${commercial.eligibleUsersCount} elegíveis)`;
+    const recurringChurnLabel = `Churn recorrente: ${percent(commercial.churnRate)}`;
     const renewalCount = users.filter(dueSoon).length;
     const overdue = subscriptions.overdueCount;
     const sortedUsers = users
@@ -242,15 +260,18 @@ export default function PainelPage() {
 
     return {
       total,
-      subs,
+      payingCount,
+      complimentaryCount,
+      inviteLinkCount,
       newCount,
       activeCount,
-      subscriptionRatio,
+      commercialConversionLabel,
+      recurringChurnLabel,
       renewalCount,
       overdue,
       sortedUsers,
     };
-  }, [users, totalUsers, subscriptions, activityWindow, activeUsersInWindow]);
+  }, [users, totalUsers, subscriptions, commercial, activityWindow, activeUsersInWindow]);
 
   // --- CÁLCULOS DA ABA INFRAESTRUTURA (useMemo) ---
   const infraSummary = useMemo(() => {
@@ -279,7 +300,11 @@ export default function PainelPage() {
 
   // --- CÁLCULOS REAIS DA ABA FINANCEIRO (Single Source of Truth: Mercado Pago API + Cache 4h) ---
   const financeData = useMemo(() => {
-    const active = users.filter(paid);
+    const payingRecurring = users.filter(isPayingRecurring);
+    const complimentaryCount = subscriptions.complimentaryOrLifetimeCount;
+    const inviteLinkCount = subscriptions.inviteLinkCount;
+    const otherComplimentaryCount = subscriptions.otherComplimentaryCount;
+
     const monthlyCents = mpMetrics ? mpMetrics.mrr.totalCents : revenue.mrrCents;
     const received = mpMetrics
       ? Math.round(mpMetrics.paymentsSummary.grossApprovedAmount30d * 100)
@@ -290,7 +315,7 @@ export default function PainelPage() {
 
     const nexusEliteCount = mpMetrics
       ? mpMetrics.oneTimeAdhesions.nexusEliteCount
-      : subscriptions.nexusEliteCount;
+      : subscriptions.nexusElitePaidCount;
     const focus50Count = mpMetrics
       ? mpMetrics.mrr.focus50Count
       : subscriptions.focus50Count;
@@ -313,12 +338,26 @@ export default function PainelPage() {
       : revenue.arpuCents;
     const discountValue = focus50Count * 995;
 
-    const sortedBilling = active
-      .filter((u) => u.nextRenewalAt && !u.lifetimeAccess)
+    // Reconciliação Firestore vs. Mercado Pago: subtrai vitalícios/convites antes de comparar
+    const firestorePayingCount = subscriptions.payingRecurringCount;
+    const mpActiveRecurringCount = mpMetrics ? mpMetrics.mrr.activeSubscriptionsCount : null;
+    const reconciliationDelta =
+      mpActiveRecurringCount !== null ? firestorePayingCount - mpActiveRecurringCount : null;
+
+    const sortedBilling = payingRecurring
+      .filter((u) => Boolean(u.nextRenewalAt))
       .sort((a, b) => stamp(a.nextRenewalAt) - stamp(b.nextRenewalAt));
 
     return {
-      active,
+      payingRecurring,
+      payingRecurringCount: mpActiveRecurringCount ?? firestorePayingCount,
+      firestorePayingCount,
+      mpActiveRecurringCount,
+      reconciliationDelta,
+      complimentaryCount,
+      inviteLinkCount,
+      otherComplimentaryCount,
+      recurringChurnFormatted: percent(commercial.churnRate),
       monthlyCents,
       confirmedCount: mpMetrics ? mpMetrics.paymentsSummary.approvedCount30d : payments.length,
       received,
@@ -343,6 +382,7 @@ export default function PainelPage() {
     users,
     payments,
     subscriptions,
+    commercial,
     revenue,
     mpMetrics,
     mpFromCache,
@@ -596,7 +636,7 @@ export default function PainelPage() {
 
             <article className="card">
               <div className="card-top">
-                Assinaturas ativas
+                Pagantes recorrentes
                 <svg
                   className="card-icon"
                   viewBox="0 0 24 24"
@@ -610,14 +650,15 @@ export default function PainelPage() {
                 </svg>
               </div>
               <div className="metric" id="subscription-count">
-                {usersSummary.subs}
+                {usersSummary.payingCount}
               </div>
               <p>
-                {subscriptions.nexusEliteCount} NEXUSELITE · {subscriptions.focus50Count} FOCUS50 ·{' '}
-                {subscriptions.fullPriceCount} Padrão
+                {subscriptions.focus50Count} FOCUS50 · {subscriptions.fullPriceCount} Padrão ·{' '}
+                {usersSummary.complimentaryCount} Vitalícios / Convites ({usersSummary.inviteLinkCount}{' '}
+                convites)
               </p>
               <div className="card-bottom" id="subscription-ratio">
-                {usersSummary.subscriptionRatio}
+                {usersSummary.commercialConversionLabel}
               </div>
             </article>
 
@@ -639,11 +680,12 @@ export default function PainelPage() {
               <div className="metric" id="renewal-count">
                 {usersSummary.renewalCount}
               </div>
-              <p>Hoje e nos próximos 7 dias</p>
+              <p>Hoje e nos próximos 7 dias (somente recorrentes)</p>
               <div className="card-bottom" id="overdue-count">
                 {usersSummary.overdue === 1
-                  ? '1 assinatura em atraso'
-                  : `${usersSummary.overdue} assinaturas em atraso`}
+                  ? '1 em atraso'
+                  : `${usersSummary.overdue} em atraso`}{' '}
+                · {usersSummary.recurringChurnLabel}
               </div>
             </article>
           </section>
@@ -722,7 +764,9 @@ export default function PainelPage() {
                           </td>
                           <td>
                             <span className="mobile-label">Próxima renovação</span>
-                            {user.lifetimeAccess ? 'Vitalício (Isento)' : date(user.nextRenewalAt)}
+                            {isComplimentaryOrLifetime(user)
+                              ? 'Isento (Vitalício/Cortesia)'
+                              : date(user.nextRenewalAt)}
                             {dueSoon(user) && (
                               <div className="due">
                                 {renewalDays(user) === 0
@@ -887,6 +931,18 @@ export default function PainelPage() {
             <span className="count-label">Assinaturas & Cupons</span>
           </div>
 
+          {financeData.reconciliationDelta !== null && financeData.reconciliationDelta !== 0 && (
+            <div className="demo" role="status">
+              <strong>Divergência Firestore × Mercado Pago (apenas recorrentes)</strong>
+              <span className="divider">|</span>
+              <span>
+                Firestore: {financeData.firestorePayingCount} pagantes recorrentes · Mercado Pago:{' '}
+                {financeData.mpActiveRecurringCount} assinaturas ativas ({financeData.complimentaryCount}{' '}
+                vitalícios/convites já excluídos da comparação).
+              </span>
+            </div>
+          )}
+
           <section className="cards" aria-label="Resumo financeiro">
             <article className="card primary">
               <div className="card-top">Receita mensal recorrente (MRR)</div>
@@ -894,7 +950,10 @@ export default function PainelPage() {
                 {money(financeData.monthlyCents)}
               </div>
               <p>Valor mensal das assinaturas recorrentes ativas</p>
-              <div className="card-bottom">Descontos FOCUS50 e isenções NEXUSELITE aplicados</div>
+              <div className="card-bottom">
+                Somente pagantes recorrentes · {financeData.complimentaryCount} vitalícios/convites
+                isolados
+              </div>
             </article>
 
             <article className="card">
@@ -915,7 +974,8 @@ export default function PainelPage() {
               </div>
               <p>MRR ÷ assinantes pagantes recorrentes</p>
               <div className="card-bottom" id="paying-count">
-                {financeData.active.length} assinantes ativos totais
+                {financeData.payingRecurringCount} pagantes recorrentes ·{' '}
+                {financeData.complimentaryCount} vitalícios/convites fora do cálculo
               </div>
             </article>
 
@@ -925,7 +985,9 @@ export default function PainelPage() {
                 {money(financeData.overdue)}
               </div>
               <p>Cobranças vencidas e não pagas</p>
-              <div className="card-bottom">Não incluídas na receita recebida</div>
+              <div className="card-bottom">
+                Churn recorrente: {financeData.recurringChurnFormatted} (apenas recorrentes)
+              </div>
             </article>
           </section>
 
@@ -1022,10 +1084,23 @@ export default function PainelPage() {
                   <div>
                     <p>Cupom NEXUSELITE (Vitalício · Taxa única R$ 1,00)</p>
                     <span id="elite-count">
-                      {financeData.nexusEliteCount} membros vitalícios (R$ 0,00/mês recorrência)
+                      {financeData.nexusEliteCount} adesões pagas no checkout (R$ 0,00/mês
+                      recorrência)
                     </span>
                   </div>
                   <strong id="elite-revenue">{money(financeData.nexusEliteOneTimeCents)}</strong>
+                </div>
+
+                <div className="plan-row">
+                  <div>
+                    <p>Parceiros / Convites / Cortesia (Isentos)</p>
+                    <span id="complimentary-count">
+                      {financeData.inviteLinkCount} links de convite ·{' '}
+                      {financeData.otherComplimentaryCount} admins/cortesias (fora do MRR, ARPU,
+                      conversão e churn)
+                    </span>
+                  </div>
+                  <strong id="complimentary-revenue">{money(0)}</strong>
                 </div>
 
                 <div className="plan-row">
@@ -1039,7 +1114,9 @@ export default function PainelPage() {
                 <p className="notice-inline">
                   O plano Full Access custa R$ 19,90/mês. O cupom FOCUS50 aplica R$ 9,95/mês nos 3
                   primeiros ciclos com atualização automática para R$ 19,90/mês a partir do 4º mês. O
-                  cupom NEXUSELITE concede acesso vitalício com taxa única de R$ 1,00.
+                  cupom NEXUSELITE concede acesso vitalício com taxa única de R$ 1,00. Acessos de
+                  parceiros via link de convite e contas cortesia/vitalícias são isolados do MRR,
+                  ARPU, conversão comercial, churn e reconciliação com o Mercado Pago.
                 </p>
               </div>
             </section>
@@ -1170,9 +1247,26 @@ export default function PainelPage() {
                   ['Tempo de assinatura', tenure(selectedUser)],
                   [
                     'Próxima renovação',
-                    selectedUser.lifetimeAccess
-                      ? 'Vitalício (Isento)'
+                    isComplimentaryOrLifetime(selectedUser)
+                      ? 'Isento (Vitalício/Cortesia)'
                       : date(selectedUser.nextRenewalAt),
+                  ],
+                  [
+                    'Valor recorrente',
+                    isComplimentaryOrLifetime(selectedUser)
+                      ? 'R$ 0,00 (Isento)'
+                      : money(selectedUser.monthlyCents),
+                  ],
+                  [
+                    'Origem / Pagamento',
+                    isInviteLinkUser(selectedUser)
+                      ? `Link de convite${
+                          selectedUser.invitePartnerName
+                            ? ` (${selectedUser.invitePartnerName})`
+                            : ''
+                        }`
+                      : selectedUser.paymentMethod ||
+                        (isComplimentaryOrLifetime(selectedUser) ? 'Cortesia / Vitalício' : '—'),
                   ],
                   ['Cupom aplicado', selectedUser.couponApplied || 'Nenhum'],
                 ];
