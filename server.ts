@@ -4980,6 +4980,605 @@ Data e hora atual: ${new Date().toISOString()}`;
   });
 
   // =========================================================================
+  // SISTEMA DE LINKS DE CONVITE DE USO ÚNICO (PLANO ELITE VITALÍCIO)
+  // Coleção exclusiva no Firestore: invite_links/{code}
+  // =========================================================================
+  const INVITE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // Sem 0, O, 1, I, L
+  const INVITE_CODE_REGEX = /^[A-Z0-9-]{4,40}$/;
+
+  function normalizeInviteCode(raw: unknown): string {
+    return String(raw || "").trim().toUpperCase();
+  }
+
+  function generateReadableInviteCode(): string {
+    const bytes = crypto.randomBytes(10);
+    let chars = "";
+    for (let i = 0; i < 10; i++) {
+      chars += INVITE_CODE_ALPHABET[bytes[i]! % INVITE_CODE_ALPHABET.length];
+    }
+    return `ELITE-${chars.slice(0, 5)}-${chars.slice(5, 10)}`;
+  }
+
+  function resolveFrontendInviteBaseUrl(): string {
+    const rawAppUrl = (process.env.APP_URL || process.env.FRONTEND_URL || "").trim().replace(/\/+$/, "");
+    if (
+      rawAppUrl &&
+      !rawAppUrl.includes("localhost") &&
+      !rawAppUrl.includes("127.0.0.1") &&
+      !rawAppUrl.includes(".onrender.com")
+    ) {
+      return rawAppUrl;
+    }
+    return "https://nexusfocus.web.app";
+  }
+
+  function serializeFirestoreTimestamp(val: any): string | null {
+    if (!val) return null;
+    if (typeof val.toDate === "function") {
+      try {
+        return val.toDate().toISOString();
+      } catch {
+        return null;
+      }
+    }
+    if (typeof val === "object" && typeof val._seconds === "number") {
+      return new Date(val._seconds * 1000).toISOString();
+    }
+    if (typeof val === "string") {
+      const parsed = Date.parse(val);
+      return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
+    }
+    return null;
+  }
+
+  async function requireAdminAccess(
+    req: AuthenticatedRequest,
+    res: express.Response,
+    next: express.NextFunction
+  ) {
+    const decodedToken = req.user;
+    if (!decodedToken || !decodedToken.uid) {
+      return res.status(401).json({
+        success: false,
+        error: "Usuário não autenticado.",
+        code: "UNAUTHORIZED"
+      });
+    }
+
+    const configuredAdminEmail = (process.env.ADMIN_EMAIL || "phillipe.souza27@gmail.com").trim().toLowerCase();
+    const allowedAdminEmails = new Set([
+      configuredAdminEmail,
+      "phillipe.souza27@gmail.com",
+      "eumktdigital23@gmail.com"
+    ]);
+    const tokenEmail = String(decodedToken.email || "").trim().toLowerCase();
+
+    let isAdminUser = Boolean(
+      decodedToken.admin === true ||
+      decodedToken.isAdmin === true ||
+      decodedToken.role === "admin" ||
+      decodedToken.role === "admin_pro" ||
+      (tokenEmail && decodedToken.email_verified !== false && allowedAdminEmails.has(tokenEmail))
+    );
+
+    if (!isAdminUser && hasServiceAccount) {
+      try {
+        const userSnap = await adminDb.collection("users").doc(decodedToken.uid).get();
+        if (userSnap.exists) {
+          const uData = userSnap.data() || {};
+          isAdminUser = Boolean(
+            uData.isAdmin === true ||
+            uData.role === "admin" ||
+            uData.role === "admin_pro"
+          );
+        }
+      } catch (err: any) {
+        console.warn("[Admin Guard] Aviso ao verificar perfil admin no Firestore:", err?.message);
+      }
+    }
+
+    if (!isAdminUser) {
+      return res.status(403).json({
+        success: false,
+        error: "Acesso restrito a administradores.",
+        code: "FORBIDDEN"
+      });
+    }
+
+    return next();
+  }
+
+  // 1. POST /api/admin/invites — Gera novo link de convite de uso único (Admin)
+  app.post("/api/admin/invites", requireAuth, requireAdminAccess, async (req: AuthenticatedRequest, res) => {
+    try {
+      const rawPartner = typeof req.body?.partner_name === "string" ? req.body.partner_name.trim() : "";
+      if (!rawPartner) {
+        return res.status(400).json({
+          success: false,
+          error: "Informe o nome do parceiro ou destinatário (partner_name)."
+        });
+      }
+      if (rawPartner.length > 120) {
+        return res.status(400).json({
+          success: false,
+          error: "O campo partner_name deve ter no máximo 120 caracteres."
+        });
+      }
+
+      const plan = typeof req.body?.plan === "string" && req.body.plan.trim()
+        ? req.body.plan.trim().toLowerCase().slice(0, 32)
+        : "elite";
+      const duration = typeof req.body?.duration === "string" && req.body.duration.trim()
+        ? req.body.duration.trim().toLowerCase().slice(0, 32)
+        : "lifetime";
+      const parsedMaxUses = req.body?.max_uses !== undefined ? Number(req.body.max_uses) : 1;
+      if (!Number.isInteger(parsedMaxUses) || parsedMaxUses < 1 || parsedMaxUses > 1000) {
+        return res.status(400).json({
+          success: false,
+          error: "O campo max_uses deve ser um número inteiro entre 1 e 1000."
+        });
+      }
+
+      const createdBy = String(req.user?.email || req.user?.uid || "admin").trim().toLowerCase();
+      const createdByUid = String(req.user?.uid || "");
+      const nowIso = new Date().toISOString();
+
+      let generatedCode = "";
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const candidate = normalizeInviteCode(generateReadableInviteCode());
+        const existingSnap = await adminDb.collection("invite_links").doc(candidate).get();
+        if (!existingSnap.exists) {
+          generatedCode = candidate;
+          break;
+        }
+      }
+
+      if (!generatedCode) {
+        return res.status(500).json({
+          success: false,
+          error: "Não foi possível gerar um código único. Tente novamente."
+        });
+      }
+
+      const inviteDoc = {
+        code: generatedCode,
+        partner_name: rawPartner,
+        plan,
+        duration,
+        max_uses: parsedMaxUses,
+        uses_count: 0,
+        status: "active" as const,
+        created_at: FieldValue.serverTimestamp(),
+        created_by: createdBy,
+        created_by_uid: createdByUid,
+        used_at: null,
+        used_by_uid: null,
+        used_by_email: null
+      };
+
+      await adminDb.collection("invite_links").doc(generatedCode).create(inviteDoc);
+
+      const frontendBase = resolveFrontendInviteBaseUrl();
+      const inviteUrl = `${frontendBase}/convite/${generatedCode}`;
+
+      adminDb.collection("audit_logs").add({
+        action: "CREATE_INVITE_LINK",
+        code: generatedCode,
+        partner_name: rawPartner,
+        plan,
+        duration,
+        max_uses: parsedMaxUses,
+        requestedByUid: createdByUid,
+        requestedByEmail: createdBy,
+        date: nowIso,
+        timestamp: FieldValue.serverTimestamp(),
+        status: "SUCCESS"
+      }).catch(() => {});
+
+      return res.status(201).json({
+        success: true,
+        invite: {
+          code: generatedCode,
+          partner_name: rawPartner,
+          plan,
+          duration,
+          max_uses: parsedMaxUses,
+          uses_count: 0,
+          status: "active",
+          created_at: nowIso,
+          created_by: createdBy,
+          used_at: null,
+          used_by_uid: null,
+          used_by_email: null,
+          inviteUrl
+        },
+        inviteUrl
+      });
+    } catch (err: any) {
+      console.error("[Admin Invites] Erro ao criar link de convite:", err);
+      return res.status(500).json({
+        success: false,
+        error: err?.message || "Erro interno ao gerar link de convite."
+      });
+    }
+  });
+
+  // 2. GET /api/admin/invites — Lista todos os convites ordenados por created_at desc (Admin)
+  app.get("/api/admin/invites", requireAuth, requireAdminAccess, async (_req: AuthenticatedRequest, res) => {
+    try {
+      const frontendBase = resolveFrontendInviteBaseUrl();
+      let docs: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+
+      try {
+        const snap = await adminDb
+          .collection("invite_links")
+          .orderBy("created_at", "desc")
+          .limit(300)
+          .get();
+        docs = snap.docs;
+      } catch {
+        const fallbackSnap = await adminDb.collection("invite_links").limit(300).get();
+        docs = fallbackSnap.docs;
+      }
+
+      const invites = docs.map((d) => {
+        const data = d.data() || {};
+        const code = normalizeInviteCode(data.code || d.id);
+        const maxUses = Number(data.max_uses ?? 1);
+        const usesCount = Number(data.uses_count ?? 0);
+        let status: "active" | "used" | "revoked" =
+          data.status === "revoked"
+            ? "revoked"
+            : data.status === "used" || usesCount >= maxUses
+            ? "used"
+            : "active";
+
+        return {
+          code,
+          partner_name: String(data.partner_name || "—"),
+          plan: String(data.plan || "elite"),
+          duration: String(data.duration || "lifetime"),
+          max_uses: maxUses,
+          uses_count: usesCount,
+          status,
+          created_at: serializeFirestoreTimestamp(data.created_at),
+          created_by: data.created_by ? String(data.created_by) : null,
+          used_at: serializeFirestoreTimestamp(data.used_at),
+          used_by_uid: data.used_by_uid ? String(data.used_by_uid) : null,
+          used_by_email: data.used_by_email ? String(data.used_by_email) : null,
+          inviteUrl: `${frontendBase}/convite/${code}`
+        };
+      });
+
+      invites.sort((a, b) => {
+        const ta = a.created_at ? Date.parse(a.created_at) : 0;
+        const tb = b.created_at ? Date.parse(b.created_at) : 0;
+        return tb - ta;
+      });
+
+      return res.status(200).json({
+        success: true,
+        invites
+      });
+    } catch (err: any) {
+      console.error("[Admin Invites] Erro ao listar convites:", err);
+      return res.status(500).json({
+        success: false,
+        error: err?.message || "Erro interno ao listar convites."
+      });
+    }
+  });
+
+  // 3. PATCH /api/admin/invites/:code/revoke — Revoga um convite ainda ativo (Admin)
+  app.patch("/api/admin/invites/:code/revoke", requireAuth, requireAdminAccess, async (req: AuthenticatedRequest, res) => {
+    const code = normalizeInviteCode(req.params.code);
+    if (!code || !INVITE_CODE_REGEX.test(code)) {
+      return res.status(400).json({
+        success: false,
+        error: "Código de convite inválido."
+      });
+    }
+
+    try {
+      const inviteRef = adminDb.collection("invite_links").doc(code);
+      const revokedBy = String(req.user?.email || req.user?.uid || "admin").trim().toLowerCase();
+
+      await adminDb.runTransaction(async (tx) => {
+        const snap = await tx.get(inviteRef);
+        if (!snap.exists) {
+          const notFoundErr: any = new Error("Convite não encontrado.");
+          notFoundErr.httpStatus = 404;
+          throw notFoundErr;
+        }
+
+        const data = snap.data() || {};
+        const maxUses = Number(data.max_uses ?? 1);
+        const usesCount = Number(data.uses_count ?? 0);
+
+        if (data.status === "revoked") {
+          const alreadyRevokedErr: any = new Error("Este convite já está revogado.");
+          alreadyRevokedErr.httpStatus = 409;
+          throw alreadyRevokedErr;
+        }
+
+        if (data.status !== "active" || usesCount >= maxUses) {
+          const alreadyUsedErr: any = new Error("Não é possível revogar um convite que já foi utilizado.");
+          alreadyUsedErr.httpStatus = 409;
+          throw alreadyUsedErr;
+        }
+
+        tx.update(inviteRef, {
+          status: "revoked",
+          revoked_at: FieldValue.serverTimestamp(),
+          revoked_by: revokedBy
+        });
+      });
+
+      adminDb.collection("audit_logs").add({
+        action: "REVOKE_INVITE_LINK",
+        code,
+        requestedByUid: req.user?.uid || null,
+        requestedByEmail: revokedBy,
+        date: new Date().toISOString(),
+        timestamp: FieldValue.serverTimestamp(),
+        status: "SUCCESS"
+      }).catch(() => {});
+
+      return res.status(200).json({
+        success: true,
+        code,
+        status: "revoked"
+      });
+    } catch (err: any) {
+      const status = typeof err?.httpStatus === "number" ? err.httpStatus : 500;
+      if (status === 500) {
+        console.error("[Admin Invites] Erro ao revogar convite:", err);
+      }
+      return res.status(status).json({
+        success: false,
+        error: err?.message || "Erro interno ao revogar convite."
+      });
+    }
+  });
+
+  // 4. GET /api/invites/:code/status — Consulta pública segura (sem expor e-mails ou UIDs)
+  app.get("/api/invites/:code/status", async (req, res) => {
+    const code = normalizeInviteCode(req.params.code);
+    if (!code || !INVITE_CODE_REGEX.test(code)) {
+      return res.status(404).json({
+        valid: false,
+        status: "invalid",
+        plan: null,
+        duration: null,
+        partner_name: null
+      });
+    }
+
+    try {
+      const snap = await adminDb.collection("invite_links").doc(code).get();
+      if (!snap.exists) {
+        return res.status(404).json({
+          valid: false,
+          status: "invalid",
+          plan: null,
+          duration: null,
+          partner_name: null
+        });
+      }
+
+      const data = snap.data() || {};
+      const maxUses = Number(data.max_uses ?? 1);
+      const usesCount = Number(data.uses_count ?? 0);
+
+      const effectiveStatus: "active" | "used" | "revoked" =
+        data.status === "revoked"
+          ? "revoked"
+          : data.status === "used" || usesCount >= maxUses
+          ? "used"
+          : "active";
+
+      return res.status(200).json({
+        valid: effectiveStatus === "active",
+        status: effectiveStatus,
+        plan: String(data.plan || "elite"),
+        duration: String(data.duration || "lifetime"),
+        partner_name: String(data.partner_name || "")
+      });
+    } catch (err: any) {
+      console.error("[Invite Status] Erro ao verificar convite:", err?.message);
+      return res.status(500).json({
+        valid: false,
+        status: "error",
+        error: "Não foi possível verificar este convite no momento."
+      });
+    }
+  });
+
+  // 5. POST /api/invites/:code/redeem — Resgate atômico via db.runTransaction (Usuário Autenticado)
+  app.post("/api/invites/:code/redeem", requireAuth, async (req: AuthenticatedRequest, res) => {
+    const code = normalizeInviteCode(req.params.code);
+    if (!code || !INVITE_CODE_REGEX.test(code)) {
+      return res.status(400).json({
+        success: false,
+        code: "INVALID_CODE",
+        error: "Código de convite inválido."
+      });
+    }
+
+    const uid = String(req.user?.uid || "").trim();
+    if (!uid) {
+      return res.status(401).json({
+        success: false,
+        code: "UNAUTHORIZED",
+        error: "Faça login para resgatar seu convite."
+      });
+    }
+
+    let normalizedEmail = String(req.user?.email || "").trim().toLowerCase();
+    let displayName = String(req.user?.name || req.user?.displayName || "").trim();
+
+    if (!normalizedEmail || !displayName) {
+      try {
+        const authUser = await adminAuth.getUser(uid);
+        if (!normalizedEmail && authUser.email) {
+          normalizedEmail = authUser.email.trim().toLowerCase();
+        }
+        if (!displayName && authUser.displayName) {
+          displayName = authUser.displayName.trim();
+        }
+      } catch {
+        // Segue com os dados presentes no token verificado
+      }
+    }
+
+    try {
+      const inviteRef = adminDb.collection("invite_links").doc(code);
+      const userRef = adminDb.collection("users").doc(uid);
+      const emailRef =
+        normalizedEmail && normalizedEmail !== uid
+          ? adminDb.collection("users").doc(normalizedEmail)
+          : null;
+
+      const nowIso = new Date().toISOString();
+
+      const txResult = await adminDb.runTransaction(async (tx) => {
+        // FASE 1: Todas as leituras ANTES de qualquer escrita (requisito estrito do Firestore)
+        const inviteSnap = await tx.get(inviteRef);
+        const userSnap = await tx.get(userRef);
+        const emailSnap = emailRef ? await tx.get(emailRef) : null;
+
+        const existingUserData = userSnap.exists ? userSnap.data() || {} : {};
+        const existingEmailData = emailSnap && emailSnap.exists ? emailSnap.data() || {} : {};
+
+        // 1. Verifica primeiro se o usuário já possui acesso vitalício para não consumir o convite
+        if (existingUserData.lifetimeAccess === true || existingEmailData.lifetimeAccess === true) {
+          const conflictErr: any = new Error(
+            "Sua conta já possui Acesso Vitalício ativo no Nexus Focus. Este convite não foi consumido."
+          );
+          conflictErr.httpStatus = 409;
+          conflictErr.errorCode = "ALREADY_LIFETIME";
+          throw conflictErr;
+        }
+
+        // 2. Verifica existência e disponibilidade do convite
+        if (!inviteSnap.exists) {
+          const notFoundErr: any = new Error("Este convite não existe ou o link está incorreto.");
+          notFoundErr.httpStatus = 404;
+          notFoundErr.errorCode = "INVITE_NOT_FOUND";
+          throw notFoundErr;
+        }
+
+        const inviteData = inviteSnap.data() || {};
+        const maxUses = Number(inviteData.max_uses ?? 1);
+        const currentUses = Number(inviteData.uses_count ?? 0);
+
+        if (inviteData.status === "revoked") {
+          const revokedErr: any = new Error("Este link de convite foi revogado pelo administrador.");
+          revokedErr.httpStatus = 410;
+          revokedErr.errorCode = "INVITE_REVOKED";
+          throw revokedErr;
+        }
+
+        if (inviteData.status !== "active" || currentUses >= maxUses) {
+          const usedErr: any = new Error("Este convite já foi utilizado e não está mais disponível.");
+          usedErr.httpStatus = 409;
+          usedErr.errorCode = "INVITE_ALREADY_USED";
+          throw usedErr;
+        }
+
+        // FASE 2: Escritas atômicas (convite + perfil do usuário)
+        const nextUses = currentUses + 1;
+        const nextStatus: "active" | "used" = nextUses >= maxUses ? "used" : "active";
+        const plan = String(inviteData.plan || "elite");
+        const duration = String(inviteData.duration || "lifetime");
+        const isLifetime = duration === "lifetime";
+        const partnerName = String(inviteData.partner_name || "");
+
+        tx.update(inviteRef, {
+          uses_count: nextUses,
+          status: nextStatus,
+          used_at: FieldValue.serverTimestamp(),
+          used_by_uid: uid,
+          used_by_email: normalizedEmail || null,
+          updated_at: FieldValue.serverTimestamp()
+        });
+
+        const existingRole = existingUserData.role || existingEmailData.role;
+        const preservedRole =
+          existingRole === "admin" || existingRole === "admin_pro"
+            ? existingRole
+            : "premium_user";
+
+        const resolvedName =
+          existingUserData.name ||
+          displayName ||
+          (normalizedEmail ? normalizedEmail.split("@")[0] : "Membro Elite");
+
+        const userActivationData: Record<string, any> = {
+          name: resolvedName,
+          ...(normalizedEmail ? { email: normalizedEmail } : {}),
+          isPremium: true,
+          status: "active",
+          role: preservedRole,
+          plan,
+          lifetimeAccess: isLifetime,
+          billingStatus: isLifetime ? "lifetime" : "active",
+          subscriptionStatus: isLifetime ? "lifetime_active" : "active",
+          currentPrice: 0,
+          paymentMethod: "invite_link",
+          inviteCodeRedeemed: code,
+          invitePartnerName: partnerName || null,
+          subscriptionStartedAt: existingUserData.subscriptionStartedAt || nowIso,
+          approvedAt: nowIso,
+          updatedAt: FieldValue.serverTimestamp(),
+          ...(!userSnap.exists ? { createdAt: FieldValue.serverTimestamp() } : {})
+        };
+
+        tx.set(userRef, userActivationData, { merge: true });
+        if (emailRef) {
+          tx.set(emailRef, userActivationData, { merge: true });
+        }
+
+        return {
+          code,
+          plan,
+          duration,
+          partner_name: partnerName,
+          status: nextStatus
+        };
+      });
+
+      adminDb.collection("audit_logs").add({
+        action: "REDEEM_INVITE_LINK",
+        code,
+        partner_name: txResult.partner_name,
+        redeemedByUid: uid,
+        redeemedByEmail: normalizedEmail || null,
+        date: nowIso,
+        timestamp: FieldValue.serverTimestamp(),
+        status: "SUCCESS"
+      }).catch(() => {});
+
+      return res.status(200).json({
+        success: true,
+        message: "Acesso Elite Vitalício ativado com sucesso!",
+        ...txResult
+      });
+    } catch (err: any) {
+      const status = typeof err?.httpStatus === "number" ? err.httpStatus : 500;
+      const errorCode = err?.errorCode || "REDEEM_ERROR";
+      if (status === 500) {
+        console.error("[Invite Redeem] Erro na transação de resgate:", err);
+      }
+      return res.status(status).json({
+        success: false,
+        code: errorCode,
+        error: err?.message || "Não foi possível concluir o resgate deste convite."
+      });
+    }
+  });
+
+  // =========================================================================
   // ADMIN METRICS ROUTE (Single Source of Truth: Mercado Pago API + 4h Cache)
   // Documento de cache no Firestore: admin/metrics_cache
   // =========================================================================

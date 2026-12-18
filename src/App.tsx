@@ -39,6 +39,7 @@ import { AdminPanel } from './components/AdminPanel';
 import PainelPage from './app/painel/page';
 import { AdminProtectedRoute } from './components/AdminProtectedRoute';
 import { RootRoute } from './components/RootRoute';
+import { InviteRedeemPage } from './components/InviteRedeemPage';
 
 function Dashboard() {
   const accountStorage = useAccountStorage();
@@ -493,6 +494,7 @@ export default function App() {
             <Route path="/import" element={<ImportModule />} />
             <Route path="/privacidade" element={<PrivacyPolicy />} />
             <Route path="/termos" element={<TermsOfUse />} />
+            <Route path="/convite/:code" element={<InviteRedeemPage />} />
             <Route
               path="/painel"
               element={
