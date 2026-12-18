@@ -8,9 +8,12 @@ import {
   XCircle,
   Loader2,
   ArrowRight,
-  Sparkles,
   LogOut,
   Lock,
+  CalendarClock,
+  Wallet,
+  Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { signOutUser } from '../lib/firebase';
@@ -38,6 +41,24 @@ interface PublicInviteStatusPayload {
   duration: string | null;
   partner_name: string | null;
 }
+
+const ELITE_PILLARS = [
+  {
+    icon: CalendarClock,
+    title: 'Agenda & Foco Zen',
+    subtitle: 'Rotinas, projetos e sessões profundas sem distrações',
+  },
+  {
+    icon: Wallet,
+    title: 'Gestão Financeira Completa',
+    subtitle: 'Fluxo de caixa, cartões, metas e cofres em um só lugar',
+  },
+  {
+    icon: Sparkles,
+    title: 'Mentor Focus IA',
+    subtitle: 'Assistente inteligente integrado à sua rotina diária',
+  },
+] as const;
 
 export function InviteRedeemPage() {
   const { code: rawCode } = useParams<{ code: string }>();
@@ -109,6 +130,16 @@ export function InviteRedeemPage() {
   useEffect(() => {
     void fetchInviteStatus();
   }, [fetchInviteStatus]);
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = inviteMeta.partnerName
+      ? `Convite Elite para ${inviteMeta.partnerName} • Nexus Focus`
+      : 'Convite Exclusivo • Nexus Focus Elite Vitalício';
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [inviteMeta.partnerName]);
 
   const handleGoToAuth = (mode?: 'signup' | 'login') => {
     const redirectPath = savePendingInviteRedirect(normalizedCode) || `/convite/${normalizedCode}`;
@@ -182,276 +213,501 @@ export function InviteRedeemPage() {
     }
   };
 
+  const userInitial = (
+    currentUser?.displayName?.[0] ||
+    currentUser?.email?.[0] ||
+    'N'
+  ).toUpperCase();
+
+  const isLoadingView = viewStatus === 'loading' || authLoading;
+
   return (
-    <div className="min-h-screen w-full bg-[#09090b] text-white flex flex-col items-center justify-center px-4 py-10 relative overflow-hidden">
-      {/* Iluminação ambiente sutil */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(37,99,235,0.16),_transparent_60%)] pointer-events-none" />
+    <div className="min-h-[100dvh] w-full bg-[#09090B] text-white flex flex-col items-center justify-center px-4 py-5 sm:py-8 relative overflow-hidden selection:bg-[#2879FF]/30 selection:text-white">
+      {/* Iluminação arquitetônica sutil (Dark Zen + Aura Nexus Cobalt) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_78%_48%_at_50%_-8%,rgba(40,121,255,0.16),rgba(175,175,175,0.04)_46%,transparent_74%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 opacity-[0.035]"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)',
+          backgroundSize: '44px 44px',
+          maskImage: 'radial-gradient(ellipse 70% 55% at 50% 18%, black, transparent 80%)',
+          WebkitMaskImage: 'radial-gradient(ellipse 70% 55% at 50% 18%, black, transparent 80%)',
+        }}
+      />
 
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45 }}
-        className="w-full max-w-md relative z-10"
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        className="w-full max-w-[440px] relative z-10 flex flex-col items-center"
       >
-        {/* Identidade Nexus Focus */}
-        <div className="flex flex-col items-center text-center mb-6">
+        {/* Header oficial Nexus Focus (usa div role="banner" para isolar de regras globais legadas de header) */}
+        <div role="banner" className="w-full flex flex-col items-center text-center mb-4 sm:mb-5">
           <Link
             to="/homepage"
-            className="w-16 h-16 rounded-2xl bg-white/95 flex items-center justify-center shadow-xl mb-4 transition-transform hover:scale-105"
+            aria-label="Nexus Focus — Página inicial"
+            className="group inline-flex items-center gap-3 mb-3 !no-underline focus:outline-none"
           >
-            <NexusFocusLogo className="w-10 h-10" variant="dark" />
-          </Link>
-          <span className="text-xs font-bold tracking-[0.24em] text-zinc-400 uppercase">
-            NEXUS FOCUS
-          </span>
-        </div>
-
-        {/* Card Principal */}
-        <div className="rounded-3xl bg-[#141418]/95 border border-white/10 p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
-          {viewStatus === 'loading' || authLoading ? (
-            <div className="py-10 flex flex-col items-center text-center gap-3">
-              <Loader2 className="w-9 h-9 text-blue-500 animate-spin" />
-              <p className="text-sm text-zinc-300 font-medium">
-                Verificando credencial do convite...
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-b from-white/[0.11] to-white/[0.02] border border-white/[0.15] shadow-[0_10px_28px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.2)] flex items-center justify-center transition-transform duration-300 group-hover:scale-[1.04]">
+              <NexusFocusLogo className="w-7 h-7" variant="default" />
+            </div>
+            <div className="text-left leading-none">
+              <div className="text-[15px] tracking-[0.22em] uppercase">
+                <span className="font-extrabold !text-white">NEXUS</span>{' '}
+                <span className="font-normal !text-[#AFAFAF]">FOCUS</span>
+              </div>
+              <p className="text-[10px] tracking-[0.16em] uppercase !text-[#7A8494] mt-1 font-medium">
+                Produtividade · Finanças · IA
               </p>
             </div>
-          ) : viewStatus === 'active' ? (
-            <div className="space-y-6">
-              <div className="flex flex-col items-center text-center">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-300 text-xs font-semibold mb-3">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Convite Exclusivo • Uso Único
-                </span>
-                <h1 className="text-2xl font-extrabold tracking-tight text-white">
-                  Acesso Elite Vitalício
-                </h1>
-                {inviteMeta.partnerName && (
-                  <p className="text-xs text-zinc-400 mt-1.5">
-                    Concedido para <strong className="text-zinc-200">{inviteMeta.partnerName}</strong>
-                  </p>
-                )}
-              </div>
+          </Link>
 
-              {/* Resumo do benefício */}
-              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-2.5 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-zinc-400">Plano</span>
-                  <strong className="text-white uppercase">{inviteMeta.plan}</strong>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-zinc-400">Duração</span>
-                  <strong className="text-emerald-400">
-                    {inviteMeta.duration === 'lifetime' ? 'Vitalício (Sem mensalidades)' : inviteMeta.duration}
-                  </strong>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-zinc-400">Código</span>
-                  <code className="text-xs font-mono text-zinc-300 bg-black/40 px-2 py-0.5 rounded">
-                    {normalizedCode}
-                  </code>
-                </div>
-              </div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-[#AFAFAF]/20 backdrop-blur-md">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#2879FF] shadow-[0_0_8px_rgba(40,121,255,0.9)]" />
+            <span className="text-[10px] font-semibold tracking-[0.18em] uppercase text-[#D4D8E1]">
+              CONVITE EXCLUSIVO · ELITE VITALÍCIO
+            </span>
+          </div>
+        </div>
 
-              {actionError && (
-                <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2.5">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{actionError}</span>
-                </div>
-              )}
+        {/* Passe VIP em Glassmorphism com borda metálica translúcida */}
+        <div className="w-full p-[1px] rounded-[26px] bg-gradient-to-b from-white/[0.22] via-[#AFAFAF]/[0.11] to-white/[0.04] shadow-[0_28px_80px_rgba(0,0,0,0.78),0_0_52px_rgba(40,121,255,0.07)]">
+          <div className="relative rounded-[25px] bg-gradient-to-b from-[#14161C]/95 via-[#0F1116]/96 to-[#0B0C10]/98 backdrop-blur-2xl overflow-hidden">
+            {/* Reflexo platina sutil no topo do passe */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(ellipse_85%_100%_at_50%_0%,rgba(255,255,255,0.065),transparent_72%)]"
+            />
 
-              {currentUser ? (
-                <div className="space-y-4">
-                  <div className="p-3.5 rounded-xl bg-zinc-900/90 border border-white/10 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[11px] text-zinc-400">Vincular benefício à conta:</p>
-                      <p className="text-xs font-semibold text-white truncate">
-                        {currentUser.email || currentUser.displayName || currentUser.uid}
-                      </p>
+            {isLoadingView ? (
+              /* ================= SKELETON DARK REFINADO ================= */
+              <div
+                className="p-5 sm:p-6 space-y-4 animate-pulse"
+                aria-busy="true"
+                aria-label="Verificando credencial do convite"
+              >
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
+                  <div className="h-3 w-28 rounded-full bg-white/[0.08]" />
+                  <div className="h-6 w-28 rounded-lg bg-white/[0.07]" />
+                </div>
+
+                <div className="space-y-2.5 pt-1">
+                  <div className="h-3.5 w-44 rounded-full bg-[#2879FF]/20" />
+                  <div className="h-7 w-64 rounded-lg bg-white/[0.10]" />
+                  <div className="h-7 w-52 rounded-full bg-emerald-500/10" />
+                </div>
+
+                <div className="rounded-2xl bg-white/[0.025] border border-white/[0.07] p-3.5 space-y-3">
+                  {[0, 1, 2].map((idx) => (
+                    <div key={idx} className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-white/[0.07] shrink-0" />
+                      <div className="flex-1 space-y-1.5">
+                        <div className="h-3 w-36 rounded bg-white/[0.09]" />
+                        <div className="h-2.5 w-52 rounded bg-white/[0.05]" />
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleSwitchAccount}
-                      disabled={isRedeeming}
-                      className="text-xs text-blue-400 hover:text-blue-300 font-medium inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  ))}
+                </div>
+
+                <div className="pt-2 space-y-2.5">
+                  <div className="h-12 w-full rounded-2xl bg-white/[0.10]" />
+                  <div className="h-11 w-full rounded-2xl bg-white/[0.04]" />
+                </div>
+              </div>
+            ) : viewStatus === 'active' ? (
+              /* ================= PASSE VÁLIDO (ATIVO) ================= */
+              <div className="relative">
+                {/* Parte superior do Passe */}
+                <div className="px-5 pt-4 pb-4 sm:px-6 sm:pt-5 sm:pb-5 space-y-4">
+                  {/* Faixa de credencial + código monoespaçado */}
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#8E98A8]">
+                      PASSE VIP · USO ÚNICO
+                    </span>
+                    <span
+                      title="Código do convite"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.10] font-mono text-[11px] tracking-[0.1em] text-zinc-200"
                     >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>Trocar</span>
-                    </button>
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      {normalizedCode}
+                    </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleRedeem}
-                    disabled={isRedeeming}
-                    className="w-full py-3.5 px-5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_8px_28px_rgba(37,99,235,0.35)] transition-all cursor-pointer disabled:opacity-60"
-                  >
-                    {isRedeeming ? (
+                  {/* Saudação personalizada + título + selo vitalício */}
+                  <div className="space-y-2">
+                    {inviteMeta.partnerName ? (
+                      <p className="text-[13px] text-[#AFAFAF] leading-snug">
+                        Convite reservado para{' '}
+                        <strong className="text-white font-semibold">
+                          {inviteMeta.partnerName}
+                        </strong>
+                      </p>
+                    ) : (
+                      <p className="text-[12px] uppercase tracking-[0.14em] text-[#8FA8D6] font-medium">
+                        Passe de Parceiro Estratégico
+                      </p>
+                    )}
+
+                    <h1 className="!m-0 !text-[23px] sm:!text-[26px] !font-bold !tracking-[-0.03em] !text-white !leading-tight">
+                      Acesso Elite Vitalício
+                    </h1>
+
+                    <div className="pt-0.5 flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/[0.11] border border-emerald-400/25 text-emerald-300 text-[11px] font-semibold tracking-tight">
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                        <span>Acesso Vitalício · R$ 0,00 / para sempre</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Mini-bloco elegante do que está incluso */}
+                  <div className="rounded-2xl bg-white/[0.028] border border-white/[0.08] divide-y divide-white/[0.06]">
+                    {ELITE_PILLARS.map(({ icon: Icon, title, subtitle }) => (
+                      <div key={title} className="flex items-center gap-3 px-3.5 py-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-white/[0.08] to-white/[0.02] border border-white/[0.10] flex items-center justify-center text-[#8AB7FF] shrink-0">
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-semibold text-zinc-100 leading-tight">
+                            {title}
+                          </p>
+                          <p className="text-[11px] text-[#98A2B3] leading-snug mt-0.5">
+                            {subtitle}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Divisória sutil estilo passe/credencial */}
+                <div className="relative flex items-center" aria-hidden="true">
+                  <div className="w-3 h-6 -ml-1.5 rounded-r-full bg-[#09090B] border-y border-r border-white/[0.12]" />
+                  <div className="flex-1 border-t border-dashed border-white/[0.12]" />
+                  <div className="w-3 h-6 -mr-1.5 rounded-l-full bg-[#09090B] border-y border-l border-white/[0.12]" />
+                </div>
+
+                {/* Zona de ação */}
+                <div className="px-5 pt-4 pb-5 sm:px-6 sm:pb-6 space-y-3">
+                  {actionError && (
+                    <div
+                      role="alert"
+                      className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs flex items-start gap-2.5"
+                    >
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                      <span>{actionError}</span>
+                    </div>
+                  )}
+
+                  {currentUser ? (
+                    <div className="space-y-3">
+                      <div className="px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/[0.09] flex items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-full bg-gradient-to-b from-[#2879FF]/30 to-[#2879FF]/10 border border-[#2879FF]/35 flex items-center justify-center text-xs font-bold text-[#B8D4FF] shrink-0">
+                            {userInitial}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] uppercase tracking-[0.12em] text-[#8E98A8]">
+                              Ativar nesta conta
+                            </p>
+                            <p className="text-xs font-semibold text-white truncate">
+                              {currentUser.email || currentUser.displayName || currentUser.uid}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleSwitchAccount}
+                          disabled={isRedeeming}
+                          className="text-[11px] text-[#94A3B8] hover:text-white font-medium inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                        >
+                          <LogOut className="w-3 h-3" />
+                          <span>Trocar</span>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleRedeem}
+                        disabled={isRedeeming}
+                        className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-b from-[#3382FF] to-[#2366E5] hover:from-[#408BFF] hover:to-[#2970F5] text-white font-semibold text-[14px] flex items-center justify-center gap-2 shadow-[0_12px_32px_rgba(40,121,255,0.34),inset_0_1px_0_rgba(255,255,255,0.24)] transition-all duration-200 active:scale-[0.99] cursor-pointer disabled:opacity-60"
+                      >
+                        {isRedeeming ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Ativando seu acesso vitalício...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Ativar meu Acesso Elite Vitalício</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleGoToAuth('signup')}
+                        className="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-zinc-100 text-[#09090B] font-bold text-[14px] flex items-center justify-center gap-2 shadow-[0_10px_28px_rgba(255,255,255,0.12)] transition-all duration-200 active:scale-[0.99] cursor-pointer"
+                      >
+                        <span>Criar conta e ativar acesso</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleGoToAuth('login')}
+                        className="w-full py-3 px-5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.12] text-zinc-100 font-semibold text-[13px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <span>Já tenho conta · Entrar</span>
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="pt-1 flex items-center justify-center gap-1.5 text-[11px] text-[#7A8494]">
+                    <Lock className="w-3 h-3 shrink-0" />
+                    <span>Ativação atômica e permanente na sua conta</span>
+                  </div>
+                </div>
+              </div>
+            ) : viewStatus === 'redeemed' ? (
+              /* ================= SUCESSO NO RESGATE ================= */
+              <div className="px-6 py-7 flex flex-col items-center text-center space-y-5">
+                <div className="relative">
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-emerald-400/20 blur-xl"
+                  />
+                  <div className="relative w-14 h-14 rounded-2xl bg-emerald-500/12 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]">
+                    <CheckCircle2 className="w-7 h-7" />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <span className="inline-block font-mono text-[10px] tracking-[0.2em] uppercase text-emerald-300/90">
+                    PASSE ATIVADO · ELITE VITALÍCIO
+                  </span>
+                  <h1 className="!m-0 !text-[22px] !font-bold !tracking-[-0.025em] !text-white !leading-tight">
+                    Bem-vindo ao Nexus Focus
+                  </h1>
+                  <p className="text-[13px] text-[#AFAFAF] leading-relaxed max-w-xs mx-auto">
+                    {inviteMeta.partnerName ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Ativando acesso vitalício...</span>
+                        Acesso vitalício liberado para{' '}
+                        <strong className="text-zinc-100">{inviteMeta.partnerName}</strong>.
+                        Redirecionando você para o aplicativo...
                       </>
                     ) : (
-                      <>
-                        <ShieldCheck className="w-4 h-4" />
-                        <span>Resgatar Acesso Elite Vitalício</span>
-                      </>
+                      'Seu acesso completo e vitalício já está ativo sem mensalidades. Redirecionando para o aplicativo...'
                     )}
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <p className="text-xs text-zinc-400 text-center leading-relaxed">
-                    Para ativar seu convite com segurança, entre na sua conta ou crie um cadastro gratuito.
                   </p>
+                </div>
+
+                <div className="w-full h-1 rounded-full bg-white/[0.06] overflow-hidden">
+                  <motion.div
+                    initial={{ width: '0%' }}
+                    animate={{ width: '100%' }}
+                    transition={{ duration: 2.1, ease: 'easeInOut' }}
+                    className="h-full bg-gradient-to-r from-emerald-400 to-[#2879FF]"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('/dashboard', { replace: true })}
+                  className="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-zinc-100 text-[#09090B] font-bold text-[14px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <span>Entrar no Nexus Focus agora</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            ) : viewStatus === 'already_lifetime' ? (
+              /* ================= USUÁRIO JÁ VITALÍCIO (409) ================= */
+              <div className="px-6 py-7 flex flex-col items-center text-center space-y-5">
+                <div className="w-14 h-14 rounded-2xl bg-[#2879FF]/12 border border-[#2879FF]/30 flex items-center justify-center text-[#7FB0FF] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
+                  <ShieldCheck className="w-7 h-7" />
+                </div>
+
+                <div className="space-y-2">
+                  <span className="inline-block font-mono text-[10px] tracking-[0.18em] uppercase text-[#8AB7FF]">
+                    CONVITE PRESERVADO INTACTO
+                  </span>
+                  <h1 className="!m-0 !text-[21px] !font-bold !tracking-[-0.025em] !text-white !leading-tight">
+                    Sua conta já é Elite Vitalício
+                  </h1>
+                  <p className="text-[13px] text-[#AFAFAF] leading-relaxed">
+                    Esta conta já tem acesso vitalício ativo. Nenhum uso foi consumido — o código{' '}
+                    <code className="font-mono text-[11px] text-zinc-200 bg-white/[0.06] px-1.5 py-0.5 rounded">
+                      {normalizedCode}
+                    </code>{' '}
+                    continua intacto.
+                  </p>
+                </div>
+
+                <div className="w-full space-y-2.5">
                   <button
                     type="button"
-                    onClick={() => handleGoToAuth('login')}
-                    className="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-zinc-100 text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    onClick={() => navigate('/dashboard', { replace: true })}
+                    className="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-zinc-100 text-[#09090B] font-bold text-[14px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
-                    <span>Entrar para Resgatar</span>
+                    <span>Ir direto para o app</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleGoToAuth('signup')}
-                    className="w-full py-3 px-5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    onClick={handleSwitchAccount}
+                    className="w-full py-2.5 px-4 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-[#D4D8E1] text-xs font-medium transition-colors cursor-pointer"
                   >
-                    <span>Criar conta nova com E-mail ou Google</span>
+                    Trocar de conta para usar este convite
                   </button>
                 </div>
-              )}
+              </div>
+            ) : viewStatus === 'used' ? (
+              /* ================= CONVITE JÁ UTILIZADO ================= */
+              <div className="px-6 py-7 flex flex-col items-center text-center space-y-5">
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-400/25 flex items-center justify-center text-amber-300">
+                  <AlertTriangle className="w-7 h-7" />
+                </div>
 
-              <div className="pt-1 flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
-                <Lock className="w-3.5 h-3.5" />
-                <span>Ativação atômica vinculada permanentemente ao seu perfil</span>
+                <div className="space-y-2">
+                  <span className="inline-block font-mono text-[10px] tracking-[0.18em] uppercase text-amber-300/85">
+                    {normalizedCode} · UTILIZADO
+                  </span>
+                  <h1 className="!m-0 !text-[21px] !font-bold !tracking-[-0.025em] !text-white !leading-tight">
+                    Este convite já foi resgatado
+                  </h1>
+                  <p className="text-[13px] text-[#AFAFAF] leading-relaxed">
+                    Este passe exclusivo era de uso único e já está vinculado a uma conta do Nexus
+                    Focus.
+                  </p>
+                </div>
+
+                <div className="w-full space-y-2.5">
+                  <Link
+                    to={currentUser ? '/dashboard' : '/login'}
+                    className="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-zinc-100 !text-[#09090B] font-bold text-[14px] flex items-center justify-center gap-2 transition-colors !no-underline"
+                  >
+                    <span>{currentUser ? 'Abrir meu Nexus Focus' : 'Fazer login na minha conta'}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                  <Link
+                    to="/homepage"
+                    className="w-full py-2.5 px-4 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] !text-[#D4D8E1] text-xs font-medium block transition-colors !no-underline"
+                  >
+                    Conhecer o Nexus Focus
+                  </Link>
+                </div>
               </div>
-            </div>
-          ) : viewStatus === 'redeemed' ? (
-            <div className="py-6 flex flex-col items-center text-center space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                <CheckCircle2 className="w-8 h-8" />
+            ) : viewStatus === 'revoked' ? (
+              /* ================= CONVITE REVOGADO ================= */
+              <div className="px-6 py-7 flex flex-col items-center text-center space-y-5">
+                <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-400/25 flex items-center justify-center text-rose-300">
+                  <XCircle className="w-7 h-7" />
+                </div>
+
+                <div className="space-y-2">
+                  <span className="inline-block font-mono text-[10px] tracking-[0.18em] uppercase text-rose-300/85">
+                    {normalizedCode} · REVOGADO
+                  </span>
+                  <h1 className="!m-0 !text-[21px] !font-bold !tracking-[-0.025em] !text-white !leading-tight">
+                    Convite desativado
+                  </h1>
+                  <p className="text-[13px] text-[#AFAFAF] leading-relaxed">
+                    Este link de convite foi revogado pelo administrador e não está mais disponível
+                    para ativação.
+                  </p>
+                </div>
+
+                <div className="w-full space-y-2.5">
+                  <Link
+                    to="/homepage"
+                    className="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-zinc-100 !text-[#09090B] font-bold text-[14px] flex items-center justify-center gap-2 transition-colors !no-underline"
+                  >
+                    <span>Conhecer o Nexus Focus</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                  <Link
+                    to="/login"
+                    className="w-full py-2.5 px-4 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] !text-[#D4D8E1] text-xs font-medium block transition-colors !no-underline"
+                  >
+                    Já tenho conta · Fazer login
+                  </Link>
+                </div>
               </div>
-              <div>
-                <h1 className="text-xl font-extrabold text-white">
-                  Acesso Elite Vitalício Ativado!
-                </h1>
-                <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                  Seu perfil já foi atualizado com acesso completo e vitalício ao Nexus Focus. Redirecionando para o painel...
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard', { replace: true })}
-                className="w-full py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <span>Ir para o Dashboard agora</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          ) : viewStatus === 'already_lifetime' ? (
-            <div className="py-6 flex flex-col items-center text-center space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
-                <ShieldCheck className="w-8 h-8" />
-              </div>
-              <div>
-                <h1 className="text-xl font-extrabold text-white">
-                  Você já possui Acesso Vitalício
-                </h1>
-                <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                  Esta conta já tem o plano Vitalício ativo. O link de convite permaneceu intacto e não foi consumido.
-                </p>
-              </div>
-              <div className="w-full space-y-2.5">
+            ) : viewStatus === 'error' ? (
+              /* ================= ERRO TEMPORÁRIO ================= */
+              <div className="px-6 py-7 flex flex-col items-center text-center space-y-5">
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-400/25 flex items-center justify-center text-amber-300">
+                  <AlertTriangle className="w-7 h-7" />
+                </div>
+
+                <div className="space-y-2">
+                  <span className="inline-block font-mono text-[10px] tracking-[0.18em] uppercase text-[#98A2B3]">
+                    CONEXÃO INSTÁVEL
+                  </span>
+                  <h1 className="!m-0 !text-[21px] !font-bold !tracking-[-0.025em] !text-white !leading-tight">
+                    Não foi possível validar agora
+                  </h1>
+                  <p className="text-[13px] text-[#AFAFAF] leading-relaxed">
+                    Ocorreu uma oscilação ao verificar sua credencial. Seu convite permanece
+                    preservado — tente novamente.
+                  </p>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => navigate('/dashboard', { replace: true })}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm cursor-pointer"
+                  onClick={() => void fetchInviteStatus()}
+                  className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-b from-[#3382FF] to-[#2366E5] hover:from-[#408BFF] hover:to-[#2970F5] text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
                 >
-                  Acessar meu Dashboard
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSwitchAccount}
-                  className="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 text-xs font-medium cursor-pointer"
-                >
-                  Trocar de conta para usar este convite
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Tentar novamente</span>
                 </button>
               </div>
-            </div>
-          ) : viewStatus === 'used' ? (
-            <div className="py-6 flex flex-col items-center text-center space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                <AlertTriangle className="w-7 h-7" />
+            ) : (
+              /* ================= CONVITE INVÁLIDO ================= */
+              <div className="px-6 py-7 flex flex-col items-center text-center space-y-5">
+                <div className="w-14 h-14 rounded-2xl bg-white/[0.05] border border-white/[0.12] flex items-center justify-center text-[#AFAFAF]">
+                  <XCircle className="w-7 h-7" />
+                </div>
+
+                <div className="space-y-2">
+                  <span className="inline-block font-mono text-[10px] tracking-[0.18em] uppercase text-[#8E98A8]">
+                    CREDENCIAL NÃO LOCALIZADA
+                  </span>
+                  <h1 className="!m-0 !text-[21px] !font-bold !tracking-[-0.025em] !text-white !leading-tight">
+                    Convite inválido
+                  </h1>
+                  <p className="text-[13px] text-[#AFAFAF] leading-relaxed">
+                    Verifique se o link foi copiado por completo ou solicite um novo convite
+                    exclusivo ao administrador.
+                  </p>
+                </div>
+
+                <div className="w-full space-y-2.5">
+                  <Link
+                    to="/homepage"
+                    className="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-zinc-100 !text-[#09090B] font-bold text-[14px] flex items-center justify-center gap-2 transition-colors !no-underline"
+                  >
+                    <span>Conhecer o Nexus Focus</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                  <Link
+                    to="/login"
+                    className="w-full py-2.5 px-4 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] !text-[#D4D8E1] text-xs font-medium block transition-colors !no-underline"
+                  >
+                    Fazer login
+                  </Link>
+                </div>
               </div>
-              <div>
-                <h1 className="text-xl font-extrabold text-white">Convite já utilizado</h1>
-                <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                  Este link de convite era de uso único e já foi resgatado anteriormente.
-                </p>
-              </div>
-              <Link
-                to={currentUser ? '/dashboard' : '/login'}
-                className="w-full py-3 px-5 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-semibold text-sm text-center"
-              >
-                {currentUser ? 'Ir para minha conta' : 'Ir para a tela de login'}
-              </Link>
-            </div>
-          ) : viewStatus === 'revoked' ? (
-            <div className="py-6 flex flex-col items-center text-center space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
-                <XCircle className="w-7 h-7" />
-              </div>
-              <div>
-                <h1 className="text-xl font-extrabold text-white">Convite revogado</h1>
-                <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                  Este link de convite foi desativado pelo administrador e não pode mais ser utilizado.
-                </p>
-              </div>
-              <Link
-                to="/homepage"
-                className="w-full py-3 px-5 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-semibold text-sm text-center"
-              >
-                Conhecer o Nexus Focus
-              </Link>
-            </div>
-          ) : viewStatus === 'error' ? (
-            <div className="py-6 flex flex-col items-center text-center space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                <AlertTriangle className="w-7 h-7" />
-              </div>
-              <div>
-                <h1 className="text-xl font-extrabold text-white">Oscilação ao validar convite</h1>
-                <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                  Não conseguimos verificar este código agora. Tente novamente em alguns segundos.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void fetchInviteStatus()}
-                className="w-full py-3 px-5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm cursor-pointer"
-              >
-                Tentar novamente
-              </button>
-            </div>
-          ) : (
-            <div className="py-6 flex flex-col items-center text-center space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-zinc-800 border border-white/10 flex items-center justify-center text-zinc-400">
-                <XCircle className="w-7 h-7" />
-              </div>
-              <div>
-                <h1 className="text-xl font-extrabold text-white">Convite inválido</h1>
-                <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                  Verifique se o link foi copiado por completo ou solicite um novo convite ao administrador.
-                </p>
-              </div>
-              <Link
-                to="/homepage"
-                className="w-full py-3 px-5 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-semibold text-sm text-center"
-              >
-                Voltar à página inicial
-              </Link>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </motion.div>
     </div>
