@@ -1,14 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import {
-  ArrowRight,
-  CalendarClock,
-  FolderKanban,
-  Wallet,
-  Cpu,
-  ShieldCheck,
-} from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { useAccountStorage } from '../hooks/useAccountStorage';
@@ -22,33 +15,37 @@ interface WelcomeLocationState {
 
 const WELCOME_SEEN_KEY = 'nexus_welcome_seen';
 
+const MONO_STYLE: React.CSSProperties = {
+  fontFamily: '"DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+};
+
 const PILLARS = [
   {
-    icon: CalendarClock,
+    index: '01',
     title: 'Agenda & Foco Zen',
     description:
       'Organize sua rotina diária e execute blocos profundos com Pomodoro Zen sem distrações.',
     badge: null as string | null,
   },
   {
-    icon: FolderKanban,
+    index: '02',
     title: 'Projetos & Metas',
     description:
       'Centralize projetos pessoais e profissionais sem perder prioridades de vista.',
     badge: null as string | null,
   },
   {
-    icon: Wallet,
+    index: '03',
     title: 'Gestão Financeira & Cofres',
     description:
-      'Acompanhe receitas, despesas, cartões e cofres em um só painel integrado.',
+      'Acompanhe receitas, despesas, cartões e cofres compartilhados em um só painel.',
     badge: null as string | null,
   },
   {
-    icon: Cpu,
+    index: '04',
     title: 'Conecte sua própria IA via MCP',
     description:
-      'Conecte os chats de IA que você já utiliza diretamente aos seus dados do Focus via protocolo MCP.',
+      'Conecte os chats que você já utiliza diretamente aos seus dados do Focus via protocolo MCP.',
     badge: 'Em breve',
   },
 ] as const;
@@ -83,7 +80,6 @@ export function WelcomePage() {
     };
   }, []);
 
-  // Busca leve de perfil para exibir nome e selo Elite Vitalício mesmo em revisitas diretas pela URL
   useEffect(() => {
     let active = true;
     const uid = currentUser?.uid;
@@ -111,7 +107,7 @@ export function WelcomePage() {
         }
       })
       .catch(() => {
-        // Mantém fallback silencioso caso leitura demore ou falhe
+        // Mantém fallback silencioso
       });
 
     return () => {
@@ -139,142 +135,210 @@ export function WelcomePage() {
   };
 
   return (
-    <div className="min-h-[100dvh] w-full bg-[#09090B] text-white flex flex-col items-center justify-center px-4 py-5 sm:py-8 relative overflow-hidden selection:bg-[#2879FF]/30 selection:text-white">
-      {/* Iluminação arquitetônica sutil (Dark Zen UI + Aura Nexus Cobalt) */}
+    <div className="min-h-[100dvh] w-full bg-[#f6f8fb] text-[#0c111b] flex flex-col justify-between relative overflow-x-hidden selection:bg-[#0c111b] selection:text-white">
+      {/* Background real da marca Nexus Focus (/assets/fundo-nexus-focus.png) + atmosfera platina da Landing */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_78%_48%_at_50%_-8%,rgba(40,121,255,0.16),rgba(175,175,175,0.04)_46%,transparent_74%)]"
+        className="pointer-events-none fixed inset-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: "url('/assets/fundo-nexus-focus.png')" }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 opacity-[0.035]"
+        className="pointer-events-none fixed inset-0"
         style={{
-          backgroundImage:
-            'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)',
-          backgroundSize: '44px 44px',
-          maskImage: 'radial-gradient(ellipse 70% 55% at 50% 18%, black, transparent 80%)',
-          WebkitMaskImage: 'radial-gradient(ellipse 70% 55% at 50% 18%, black, transparent 80%)',
+          background:
+            'radial-gradient(circle at 86% 14%, rgba(40, 121, 255, 0.10), transparent 32%), radial-gradient(ellipse 75% 70% at 24% 46%, rgba(246, 248, 251, 0.86), rgba(246, 248, 251, 0.56) 58%, rgba(238, 243, 249, 0.42) 100%)',
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          backgroundImage: 'radial-gradient(rgba(16, 24, 40, 0.085) 0.8px, transparent 0.8px)',
+          backgroundSize: '18px 18px',
+          maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.28), transparent 72%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.28), transparent 72%)',
         }}
       />
 
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-[560px] relative z-10 flex flex-col items-center"
-      >
-        {/* Header oficial Nexus Focus (usa div role="banner" para isolar de CSS global legado) */}
-        <div role="banner" className="w-full flex flex-col items-center text-center mb-4 sm:mb-5">
-          <div className="inline-flex items-center gap-3 mb-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-b from-white/[0.11] to-white/[0.02] border border-white/[0.15] shadow-[0_10px_28px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.2)] flex items-center justify-center">
-              <NexusFocusLogo className="w-7 h-7" variant="default" />
+      {/* Barra superior editorial da marca (div role="banner" isolado de CSS global legado) */}
+      <div role="banner" className="w-full relative z-10 pt-5 sm:pt-7 px-5 sm:px-8">
+        <div className="w-full max-w-[1098px] mx-auto flex items-center justify-between gap-4">
+          <div className="inline-flex items-center gap-3.5">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 bg-white/95 rounded-2xl border border-white shadow-[0_12px_32px_rgba(0,0,0,0.07),0_2px_8px_rgba(0,0,0,0.04)] flex items-center justify-center">
+              <NexusFocusLogo className="w-7 h-7 sm:w-8 sm:h-8" variant="dark" />
             </div>
-            <div className="text-left leading-none">
-              <div className="text-[15px] tracking-[0.22em] uppercase">
-                <span className="font-extrabold !text-white">NEXUS</span>{' '}
-                <span className="font-normal !text-[#AFAFAF]">FOCUS</span>
-              </div>
-              <p className="text-[10px] tracking-[0.16em] uppercase !text-[#7A8494] mt-1 font-medium">
-                Produtividade · Projetos · Finanças
-              </p>
+            <div className="text-left">
+              <span className="block text-sm sm:text-[15px] font-extrabold tracking-[0.25em] !text-[#0c111b] uppercase leading-none">
+                NEXUS FOCUS
+              </span>
+              <span
+                style={MONO_STYLE}
+                className="hidden sm:block text-[10px] tracking-[0.12em] uppercase !text-[#667085] mt-1"
+              >
+                PRODUTIVIDADE · PROJETOS · FINANÇAS
+              </span>
             </div>
           </div>
 
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-[#AFAFAF]/20 backdrop-blur-md">
+          <div className="inline-flex items-center gap-2.5">
+            <span className="w-2 h-2 rounded-full bg-[#2879ff] shadow-[0_0_0_6px_rgba(40,121,255,0.12)]" />
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isLifetime
-                  ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-                  : 'bg-[#2879FF] shadow-[0_0_8px_rgba(40,121,255,0.9)]'
-              }`}
-            />
-            <span className="text-[10px] font-semibold tracking-[0.16em] uppercase text-[#D4D8E1]">
-              {isLifetime
-                ? 'ACESSO ELITE VITALÍCIO ATIVADO'
-                : 'BEM-VINDO AO NEXUS FOCUS'}
+              style={MONO_STYLE}
+              className="text-[10.5px] sm:text-[11px] tracking-[0.1em] uppercase text-[#344054]"
+            >
+              {isLifetime ? 'ACESSO ELITE VITALÍCIO ATIVADO' : 'BOAS-VINDAS'}
             </span>
           </div>
         </div>
+      </div>
 
-        {/* Card Principal em Glassmorphism com borda metálica translúcida */}
-        <div className="w-full p-[1px] rounded-[26px] bg-gradient-to-b from-white/[0.22] via-[#AFAFAF]/[0.11] to-white/[0.04] shadow-[0_28px_80px_rgba(0,0,0,0.78),0_0_52px_rgba(40,121,255,0.07)]">
-          <div className="relative rounded-[25px] bg-gradient-to-b from-[#14161C]/95 via-[#0F1116]/96 to-[#0B0C10]/98 backdrop-blur-2xl overflow-hidden">
-            {/* Reflexo platina sutil no topo */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(ellipse_85%_100%_at_50%_0%,rgba(255,255,255,0.065),transparent_72%)]"
-            />
+      {/* Palco Editorial Principal: 2 colunas no Desktop / 1 coluna limpa no Mobile */}
+      <main className="w-full relative z-10 px-5 sm:px-8 py-7 sm:py-12 my-auto">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+          className="w-full max-w-[1098px] mx-auto grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-8 lg:gap-14 xl:gap-20 items-center"
+        >
+          {/* ================= COLUNA ESQUERDA: SAUDAÇÃO EDITORIAL ================= */}
+          <div className="text-left">
+            <div className="flex items-center gap-3 mb-4 sm:mb-5">
+              <span className="w-[30px] h-px bg-[#98a2b3] shrink-0" aria-hidden="true" />
+              <span
+                style={MONO_STYLE}
+                className="text-[11px] sm:text-[12px] tracking-[0.08em] uppercase text-[#667085]"
+              >
+                Seu novo centro de comando
+              </span>
+            </div>
 
-            <div className="relative px-5 pt-5 pb-5 sm:px-7 sm:pt-6 sm:pb-6 space-y-5">
-              {/* Hero compacto */}
-              <div className="text-center space-y-2">
-                {routeState?.fromInvite && (
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/[0.11] border border-emerald-400/25 text-emerald-300 text-[11px] font-semibold">
-                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span>Acesso Vitalício ativado com sucesso</span>
-                  </div>
-                )}
+            <h1 className="!m-0 !text-[40px] sm:!text-[54px] lg:!text-[64px] !font-bold !leading-[0.95] !tracking-[-0.06em] !text-[#0c111b]">
+              Tudo pronto,
+              <br />
+              <span className="text-[#2879ff]">
+                {greetingName ? `${greetingName}.` : 'vamos começar.'}
+              </span>
+            </h1>
 
-                <h1 className="!m-0 !text-[23px] sm:!text-[27px] !font-bold !tracking-[-0.03em] !text-white !leading-tight">
-                  {greetingName ? `Tudo pronto, ${greetingName}.` : 'Tudo pronto para começar.'}
-                </h1>
-                <p className="text-[13px] sm:text-[14px] text-[#AFAFAF] leading-relaxed max-w-md mx-auto">
-                  Seu centro de comando pessoal já está liberado. Conheça os pilares do seu espaço:
-                </p>
+            <p className="mt-5 sm:mt-6 text-[15.5px] sm:text-[17px] leading-[1.68] text-[#475467] max-w-[490px]">
+              Seu acesso completo ao{' '}
+              <strong className="font-semibold text-[#0c111b]">Nexus Focus</strong> já está
+              liberado. Rotina, projetos e vida financeira reunidos em uma única experiência limpa e
+              sem distrações.
+            </p>
+
+            {/* Ações no Desktop (ficam abaixo da lista no Mobile para leitura natural) */}
+            <div className="hidden lg:flex items-center gap-5 mt-8">
+              <button
+                type="button"
+                onClick={handleEnterDashboard}
+                className="min-h-[56px] px-7 rounded-full bg-[#0c111b] hover:bg-black text-white font-bold text-[14.5px] shadow-[0_12px_28px_rgba(12,17,27,0.18)] hover:-translate-y-0.5 transition-all duration-200 active:translate-y-0 inline-flex items-center justify-center gap-3 cursor-pointer"
+              >
+                <span>Começar no Nexus Focus</span>
+                <span className="w-6 h-6 rounded-full bg-white/14 grid place-items-center">
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleEnterDashboard}
+                className="py-2 px-3 text-[13.5px] font-semibold text-[#667085] hover:text-[#0c111b] transition-colors cursor-pointer"
+              >
+                Pular
+              </button>
+            </div>
+          </div>
+
+          {/* ================= COLUNA DIREITA: PILARES EM SUPERFÍCIE PLATINA ================= */}
+          <div className="w-full">
+            <div className="w-full bg-white/82 backdrop-blur-xl border border-white/95 rounded-[28px] p-6 sm:p-8 shadow-[0_22px_63px_rgba(16,24,40,0.09),0_1px_3px_rgba(16,24,40,0.04)]">
+              <div className="flex items-center justify-between pb-4 border-b border-[#dfe6ee]">
+                <span
+                  style={MONO_STYLE}
+                  className="text-[10.5px] tracking-[0.1em] uppercase text-[#667085]"
+                >
+                  O que está liberado na sua conta
+                </span>
+                <span
+                  style={MONO_STYLE}
+                  className="text-[10.5px] tracking-[0.08em] uppercase text-[#344054]"
+                >
+                  01 — 04
+                </span>
               </div>
 
-              {/* Grid compacto dos 4 pilares */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                {PILLARS.map(({ icon: Icon, title, description, badge }) => (
-                  <div
-                    key={title}
-                    className="rounded-2xl bg-white/[0.028] border border-white/[0.08] p-3.5 flex items-start gap-3 transition-colors hover:border-white/[0.14]"
-                  >
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-white/[0.09] to-white/[0.02] border border-white/[0.11] flex items-center justify-center text-[#8AB7FF] shrink-0 mt-0.5">
-                      <Icon className="w-4 h-4" />
-                    </div>
+              <div className="divide-y divide-[#dfe6ee]">
+                {PILLARS.map((item) => (
+                  <div key={item.index} className="py-4 first:pt-4 last:pb-1 flex items-start gap-4">
+                    <span
+                      style={MONO_STYLE}
+                      className="text-[11px] tracking-[0.08em] text-[#98a2b3] w-6 shrink-0 pt-0.5"
+                    >
+                      {item.index}
+                    </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <p className="text-[13px] font-semibold text-zinc-100 leading-tight">
-                          {title}
-                        </p>
-                        {badge && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#2879FF]/15 border border-[#2879FF]/30 text-[#8AB7FF] font-mono text-[9px] uppercase tracking-[0.1em]">
-                            {badge}
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <strong className="text-[15px] font-semibold text-[#0c111b] tracking-[-0.02em]">
+                          {item.title}
+                        </strong>
+                        {item.badge && (
+                          <span
+                            style={MONO_STYLE}
+                            className="text-[9.5px] tracking-[0.08em] uppercase text-[#2879ff] bg-[#eef5ff] px-2.5 py-0.5 rounded-full"
+                          >
+                            {item.badge}
                           </span>
                         )}
                       </div>
-                      <p className="text-[11.5px] text-[#98A2B3] leading-snug mt-1">
-                        {description}
+                      <p className="text-[13.5px] text-[#475467] leading-[1.6] mt-1">
+                        {item.description}
                       </p>
                     </div>
                   </div>
                 ))}
               </div>
 
-              {/* Ações finais */}
-              <div className="pt-1 space-y-2.5">
+              {/* Ações no Mobile */}
+              <div className="lg:hidden mt-6 pt-5 border-t border-[#dfe6ee] space-y-2.5">
                 <button
                   type="button"
                   onClick={handleEnterDashboard}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-b from-[#3382FF] to-[#2366E5] hover:from-[#408BFF] hover:to-[#2970F5] text-white font-semibold text-[14px] flex items-center justify-center gap-2 shadow-[0_12px_32px_rgba(40,121,255,0.34),inset_0_1px_0_rgba(255,255,255,0.24)] transition-all duration-200 active:scale-[0.99] cursor-pointer"
+                  className="w-full min-h-[56px] px-6 rounded-full bg-[#0c111b] hover:bg-black text-white font-bold text-[14.5px] shadow-[0_12px_28px_rgba(12,17,27,0.18)] flex items-center justify-center gap-3 transition-all cursor-pointer"
                 >
                   <span>Começar no Nexus Focus</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span className="w-6 h-6 rounded-full bg-white/14 grid place-items-center">
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleEnterDashboard}
-                  className="w-full py-2 text-[12px] font-medium text-[#8E98A8] hover:text-zinc-200 transition-colors cursor-pointer"
+                  className="w-full py-2 text-[13px] font-semibold text-[#667085] hover:text-[#0c111b] transition-colors cursor-pointer"
                 >
                   Pular
                 </button>
               </div>
             </div>
           </div>
-        </div>
-      </motion.div>
+        </motion.div>
+      </main>
+
+      {/* Rodapé limpo alinhado à LoginScreen */}
+      <footer className="w-full relative z-10 pb-5 px-5 sm:px-8 text-center">
+        <p className="text-[#667085] text-xs max-w-md mx-auto leading-relaxed">
+          Nexus Focus ·{' '}
+          <Link to="/termos" className="font-semibold !text-[#0c111b] hover:underline">
+            Termos de Uso
+          </Link>{' '}
+          e{' '}
+          <Link to="/privacidade" className="font-semibold !text-[#0c111b] hover:underline">
+            Política de Privacidade
+          </Link>
+        </p>
+      </footer>
     </div>
   );
 }
