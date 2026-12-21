@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Pause, Play, Square, X } from 'lucide-react';
 import { FOCUS_QUOTES } from '../data/focusQuotes';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 import styles from './DeepModeScreen.module.css';
 
 export interface DeepModeScreenProps {
@@ -147,7 +148,7 @@ export function DeepModeScreen({
 
         <footer aria-labelledby={insightId} className={styles.footer}>
           <h2 id={insightId} className={styles.insightLabel}>
-            Insight do Mentor
+            {ENABLE_MENTOR_FOCUS ? 'Insight do Mentor' : 'Foco Zen'}
           </h2>
           <p className={styles.quote}>
             “{FOCUS_QUOTES[quoteIndex]}”

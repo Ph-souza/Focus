@@ -5,6 +5,7 @@ import { X, Smartphone, MessageCircle, ArrowRight, Check, ShieldCheck, Sparkles,
 import { User } from '../types';
 import { db, auth } from '../lib/firebase';
 import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 
 interface WhatsAppModalProps {
   isOpen: boolean;
@@ -146,7 +147,11 @@ export function WhatsAppModal({ isOpen, onClose, user }: WhatsAppModalProps) {
 
       // Apenas após a confirmação (await da escrita no Firestore) executar o redirecionamento window.open
       const botPhone = WHATSAPP_BOT_NUMBER;
-      const welcomeText = encodeURIComponent('Olá! Quero ativar o Mentor Focus');
+      const welcomeText = encodeURIComponent(
+        ENABLE_MENTOR_FOCUS
+          ? 'Olá! Quero ativar o Mentor Focus'
+          : 'Olá! Quero ativar o Nexus Focus'
+      );
       const waUrl = `https://wa.me/${botPhone}?text=${welcomeText}`;
 
       // Abre imediatamente a URL do WhatsApp para não perder o contexto do clique
@@ -197,10 +202,14 @@ export function WhatsAppModal({ isOpen, onClose, user }: WhatsAppModalProps) {
           </div>
           <div>
             <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
-              Ligue o Mentor ao seu WhatsApp
+              {ENABLE_MENTOR_FOCUS
+                ? 'Ligue o Mentor ao seu WhatsApp'
+                : 'Conecte o Nexus Focus ao seu WhatsApp'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Lance gastos, tarefas e receba insights por áudio ou texto.
+              {ENABLE_MENTOR_FOCUS
+                ? 'Lance gastos, tarefas e receba insights por áudio ou texto.'
+                : 'Registre gastos e tarefas rapidamente pelo seu WhatsApp.'}
             </p>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold mt-2">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -258,7 +267,9 @@ export function WhatsAppModal({ isOpen, onClose, user }: WhatsAppModalProps) {
                 2
               </span>
               <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                Diga Olá e ative seu mentor!
+                {ENABLE_MENTOR_FOCUS
+                  ? 'Diga Olá e ative seu mentor!'
+                  : 'Diga Olá e ative sua integração!'}
               </span>
             </div>
 

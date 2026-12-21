@@ -16,6 +16,9 @@ import webpush from "web-push";
 import Stripe from "stripe";
 import QRCode from "qrcode";
 
+// Feature flag reversível para desativar endpoints do Mentor Focus (evita chamadas/custos com API de IA)
+const ENABLE_MENTOR_FOCUS = process.env.ENABLE_MENTOR_FOCUS === "true";
+
 // Tratamento global de erros assíncronos para manter o servidor Node sempre online na Render
 process.on("unhandledRejection", (reason: any) => {
   console.warn("⚠️ [Server] Unhandled Rejection capturado:", reason?.message || reason);
@@ -2715,6 +2718,9 @@ async function startServer() {
 
   // API route for categorization (autenticação obrigatória e bloqueio de payload vazio)
   app.post("/api/categorize", requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (!ENABLE_MENTOR_FOCUS) {
+      return res.status(503).json({ error: "Funcionalidade temporariamente indisponível" });
+    }
     try {
       const { title, type } = req.body || {};
       const cleanTitle = typeof title === 'string' ? title.trim() : '';
@@ -2763,6 +2769,9 @@ Responda APENAS com o nome exato da categoria que melhor se encaixa, sem nenhuma
 
   // API route for Gemini chat & Mentor Focus
   app.post("/api/chat", async (req, res) => {
+    if (!ENABLE_MENTOR_FOCUS) {
+      return res.status(503).json({ error: "Funcionalidade temporariamente indisponível" });
+    }
     console.log('Payload Recebido no Chat:', req.body);
     try {
       const { text, message, focusTime, history = [], userAgeContext, userDataContext, imageBase64, imageMimeType, currentDate } = req.body || {};
@@ -2933,6 +2942,9 @@ Se o usuário quiser registrar um afazer solto, use add_task. Se o usuário menc
 
   // Mentor Focus Feedback Endpoint (Google Gemini SDK)
   app.post("/api/mentor/feedback", async (req, res) => {
+    if (!ENABLE_MENTOR_FOCUS) {
+      return res.status(503).json({ error: "Funcionalidade temporariamente indisponível" });
+    }
     console.log('Payload Recebido no Mentor Feedback:', req.body);
     try {
       const { focusTime } = req.body || {};
@@ -3906,6 +3918,11 @@ Se o usuário quiser registrar um afazer solto, use add_task. Se o usuário menc
         ]);
         console.log(`[Mensagem Regular] Interação e mensagem salvas com sucesso!`);
 
+        if (!ENABLE_MENTOR_FOCUS) {
+          console.log("[WhatsApp IA] ENABLE_MENTOR_FOCUS desativado — chamada ao Gemini ignorada.");
+          return;
+        }
+
         const apiKey = getGeminiApiKey();
         if (!apiKey) {
           console.error("ERRO GEMINI/WHATSAPP: GEMINI_API_KEY não configurada.");
@@ -4317,6 +4334,10 @@ Data e hora atual: ${new Date().toISOString()}`;
         }
       }
 
+      if (!ENABLE_MENTOR_FOCUS) {
+        return res.status(503).json({ error: "Funcionalidade temporariamente indisponível" });
+      }
+
       const apiKey = getGeminiApiKey();
       if (!apiKey) {
         return res.status(500).json({ error: "GEMINI_API_KEY is not configured" });
@@ -4599,6 +4620,9 @@ Data e hora atual: ${body.currentDate || new Date().toISOString()}`;
       }
 
       // 6. Processamento inteligente com Gemini AI
+      if (!ENABLE_MENTOR_FOCUS) {
+        return res.status(503).json({ error: "Funcionalidade temporariamente indisponível" });
+      }
       console.log(`[iOS Webhook] Processando comando com IA: "${text}" para usuário ${userId}`);
       const apiKey = getGeminiApiKey();
       if (!apiKey) {

@@ -12,12 +12,14 @@ import {
   Lock,
   CalendarClock,
   Wallet,
+  FolderKanban,
   Sparkles,
   RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { signOutUser } from '../lib/firebase';
 import { getApiUrl } from '../lib/api';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 import {
   clearPendingInviteRedirect,
   savePendingInviteRedirect,
@@ -46,18 +48,27 @@ const ELITE_PILLARS = [
   {
     icon: CalendarClock,
     title: 'Agenda & Foco Zen',
-    subtitle: 'Rotinas, projetos e sessões profundas sem distrações',
+    subtitle: 'Rotinas diárias e sessões profundas sem distrações',
+  },
+  {
+    icon: FolderKanban,
+    title: 'Projetos & Metas',
+    subtitle: 'Organize entregas, metas pessoais e prioridades com clareza',
   },
   {
     icon: Wallet,
     title: 'Gestão Financeira Completa',
     subtitle: 'Fluxo de caixa, cartões, metas e cofres em um só lugar',
   },
-  {
-    icon: Sparkles,
-    title: 'Mentor Focus IA',
-    subtitle: 'Assistente inteligente integrado à sua rotina diária',
-  },
+  ...(ENABLE_MENTOR_FOCUS
+    ? [
+        {
+          icon: Sparkles,
+          title: 'Mentor Focus IA',
+          subtitle: 'Assistente inteligente integrado à sua rotina diária',
+        },
+      ]
+    : []),
 ] as const;
 
 export function InviteRedeemPage() {
@@ -177,8 +188,15 @@ export function InviteRedeemPage() {
       if (res.ok && data.success) {
         clearPendingInviteRedirect();
         setViewStatus('redeemed');
+        const resolvedPartner = (data.partner_name || inviteMeta.partnerName || '').trim();
         setTimeout(() => {
-          navigate('/dashboard', { replace: true });
+          navigate('/boas-vindas', {
+            replace: true,
+            state: {
+              fromInvite: true,
+              partnerName: resolvedPartner || undefined,
+            },
+          });
         }, 2200);
         return;
       }
@@ -262,7 +280,9 @@ export function InviteRedeemPage() {
                 <span className="font-normal !text-[#AFAFAF]">FOCUS</span>
               </div>
               <p className="text-[10px] tracking-[0.16em] uppercase !text-[#7A8494] mt-1 font-medium">
-                Produtividade · Finanças · IA
+                {ENABLE_MENTOR_FOCUS
+                  ? 'Produtividade · Finanças · IA'
+                  : 'Produtividade · Projetos · Finanças'}
               </p>
             </div>
           </Link>
@@ -521,10 +541,18 @@ export function InviteRedeemPage() {
 
                 <button
                   type="button"
-                  onClick={() => navigate('/dashboard', { replace: true })}
+                  onClick={() =>
+                    navigate('/boas-vindas', {
+                      replace: true,
+                      state: {
+                        fromInvite: true,
+                        partnerName: inviteMeta.partnerName || undefined,
+                      },
+                    })
+                  }
                   className="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-zinc-100 text-[#09090B] font-bold text-[14px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <span>Entrar no Nexus Focus agora</span>
+                  <span>Continuar para as boas-vindas</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
