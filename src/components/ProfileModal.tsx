@@ -6,6 +6,7 @@ import { User } from '../types';
 import { db, auth } from '../lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { isAdmin } from '../contexts/AuthContext';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 interface ProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -134,7 +135,9 @@ export function ProfileModal({ isOpen, onClose, user, onLogout }: ProfileModalPr
                   />
                 </div>
                 <p className="mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
-                  Usado pela Mentoria Nexus Focus para personalizar análises para sua faixa etária.
+                  {ENABLE_MENTOR_FOCUS
+                    ? 'Usado pela Mentoria Nexus Focus para personalizar análises para sua faixa etária.'
+                    : 'Usado para personalizar sua experiência e métricas no Nexus Focus.'}
                 </p>
               </div>
 

@@ -1,6 +1,55 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 import './LandingPage.css';
+
+function adaptLandingHtmlForFeatureFlags(rawHtml: string): string {
+  if (ENABLE_MENTOR_FOCUS) return rawHtml;
+
+  return rawHtml
+    .replace(
+      'Produtividade.<br>Finanças.<br><span class="accent">IA.</span> Um só lugar.',
+      'Produtividade.<br>Finanças.<br><span class="accent">Foco.</span> Um só lugar.'
+    )
+    .replace(
+      /e ter um\s*Mentor IA pessoal da web ao WhatsApp\./g,
+      'e conduzir sua rotina com Foco Zen e clareza.'
+    )
+    .replace(
+      'resumo financeiro, Mentor IA e próximas atividades.',
+      'resumo financeiro, projetos e próximas atividades.'
+    )
+    .replace(
+      'projetos, agenda, foco, finanças e Mentor IA',
+      'projetos, agenda, foco Zen e finanças'
+    )
+    .replace(
+      /<h3>Mentor IA omnicanal — seu consultor 24h<\/h3>\s*<p>Acesse pela plataforma web ou envie um áudio direto pelo WhatsApp\. O Mentor IA pode trabalhar com imagens,\s*PDFs e contexto da sua organização para devolver respostas estratégicas em segundos\.<\/p>\s*<\/div>\s*<div class="feature-badge">Web \+ WhatsApp<\/div>/g,
+      '<h3>Agenda, projetos e Modo Foco Zen</h3><p>Organize sua rotina diária, acompanhe projetos e execute blocos profundos com Pomodoro Zen e controle de metas em um ambiente livre de distrações.</p></div><div class="feature-badge">Foco + Rotina</div>'
+    )
+    .replace(
+      '<div class="template-note">Modelo · Importador / IA</div>',
+      '<div class="template-note">Modelo · Importador / Finanças</div>'
+    )
+    .replace(
+      /A integração da IA no WhatsApp para anotar\s*meus gastos de rua mudou o jogo!/g,
+      'Ver todos os lançamentos e metas financeiras no mesmo painel mudou o jogo!'
+    )
+    .replace(
+      /Um app premium de tarefas, um rastreador financeiro e uma IA omnicanal separados podem/g,
+      'Um app premium de tarefas, um gerenciador de projetos e um rastreador financeiro separados podem'
+    )
+    .replace('<li>Mentor IA</li>', '<li>Projetos, metas e Cofre Familiar</li>')
+    .replace('<li>Mentor IA pela web e WhatsApp</li>', '<li>Agenda, Modo Foco Zen e Cofre Familiar</li>')
+    .replace(
+      /e converse com o Mentor IA\s*pelo WhatsApp\./g,
+      'e organize sua rotina e metas no Modo Foco Zen.'
+    )
+    .replace(
+      /<div class="faq-item"><button class="faq-q"><span>Como funciona a IA no WhatsApp\?<\/span><span>\+<\/span><\/button>[\s\S]*?<\/div>\s*<\/div>/g,
+      ''
+    );
+}
 
 export function LandingPage() {
   const navigate = useNavigate();
@@ -11,7 +60,7 @@ export function LandingPage() {
     fetch('/assets/landing.html?v=prova-social-20261009')
       .then(res => res.text())
       .then(text => {
-        setHtml(text);
+        setHtml(adaptLandingHtmlForFeatureFlags(text));
       })
       .catch(err => console.error('Error loading landing page', err));
   }, []);

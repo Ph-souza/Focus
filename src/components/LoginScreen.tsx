@@ -12,6 +12,7 @@ import {
   savePendingInviteRedirect,
 } from '../lib/inviteRedirect';
 import { NexusFocusLogo } from './AuraLogo';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 
 export function LoginScreen() {
   const { currentUser, isLoading, loginWithGoogle, logout } = useAuth();
@@ -232,7 +233,9 @@ export function LoginScreen() {
                 Sua rotina, mais inteligente.
               </h2>
               <p className="text-zinc-600 text-sm sm:text-base max-w-md leading-relaxed">
-                Seu assistente pessoal para organização, produtividade e controle financeiro em uma única experiência.
+                {ENABLE_MENTOR_FOCUS
+                  ? 'Seu assistente pessoal para organização, produtividade e controle financeiro em uma única experiência.'
+                  : 'Seu espaço integrado para produtividade, projetos, rotina e controle financeiro em uma única experiência.'}
               </p>
             </>
           )}

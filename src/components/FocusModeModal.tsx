@@ -14,6 +14,7 @@ import {
 import { Task, User } from '../types';
 import { FOCUS_QUOTES } from '../data/focusQuotes';
 import { getApiUrl } from '../lib/api';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 
 interface FocusModeModalProps {
   isOpen: boolean;
@@ -179,9 +180,21 @@ export function FocusModeModal({ isOpen, onClose, tasks = [], setTasks, user, on
       return;
     }
 
-    const confirmed = window.confirm(`Deseja finalizar sua sessão de foco (${formattedDuration}) e receber a avaliação do Mentor?`);
+    const confirmMessage = ENABLE_MENTOR_FOCUS
+      ? `Deseja finalizar sua sessão de foco (${formattedDuration}) e receber a avaliação do Mentor?`
+      : `Deseja finalizar sua sessão de foco (${formattedDuration})?`;
+    const confirmed = window.confirm(confirmMessage);
     if (!confirmed) {
       setIsPaused(false);
+      return;
+    }
+
+    if (!ENABLE_MENTOR_FOCUS) {
+      setIsFocusActive(false);
+      setIsPaused(false);
+      setSeconds(0);
+      setShowCompletionNotification(false);
+      onClose();
       return;
     }
 

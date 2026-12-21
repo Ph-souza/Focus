@@ -16,6 +16,7 @@ import {
   Plus
 } from 'lucide-react';
 import { TabType, User } from '../types';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 
 interface NavigationProps {
   activeTab: TabType;
@@ -58,7 +59,9 @@ export function Navigation({
     { id: 'goals', label: 'Metas', icon: <Repeat size={15} /> },
     { id: 'focus', label: 'Foco', icon: <Timer size={15} /> },
     { id: 'finances', label: 'Finanças', icon: <BarChart3 size={15} /> },
-    { id: 'chat', label: 'Mentor IA', icon: <Bot size={15} /> },
+    ...(ENABLE_MENTOR_FOCUS
+      ? [{ id: 'chat' as TabType, label: 'Mentor IA', icon: <Bot size={15} /> }]
+      : []),
     { id: 'more', label: 'Mais', icon: <FileText size={15} /> },
   ];
 

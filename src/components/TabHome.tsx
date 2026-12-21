@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { format, subDays } from 'date-fns';
 import { Transaction, User, Rotina, Task } from '../types';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 import { db, auth } from '../lib/firebase';
 import {
   collection,
@@ -1063,34 +1064,36 @@ export function TabHome({ transactions, tasks, rotinas = [], onTabChange, user, 
         </div>
 
         {/* Insight do Mentor (Mobile) */}
-        <div className="glass-card p-5 relative overflow-hidden flex flex-col gap-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-sm">
-                <Bot size={18} />
+        {ENABLE_MENTOR_FOCUS && (
+          <div className="glass-card p-5 relative overflow-hidden flex flex-col gap-3.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-sm">
+                  <Bot size={18} />
+                </div>
+                <span className="font-bold text-sm text-slate-900 dark:text-white">Insight do Mentor</span>
               </div>
-              <span className="font-bold text-sm text-slate-900 dark:text-white">Insight do Mentor</span>
+              <button onClick={() => onTabChange('chat')} className="text-slate-400 hover:text-blue-500 transition-colors">
+                <ChevronRight size={18} />
+              </button>
             </div>
-            <button onClick={() => onTabChange('chat')} className="text-slate-400 hover:text-blue-500 transition-colors">
-              <ChevronRight size={18} />
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
+              {latestMentorFeedback || "Você tem 3 tarefas prioritárias hoje. Comece pela reunião das 08:30 e reserve um bloco para revisar finanças."}
+            </p>
+
+            <button 
+              onClick={() => onTabChange('chat')}
+              className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-white/70 dark:bg-white/5 hover:bg-white/90 dark:hover:bg-white/10 border border-slate-200/60 dark:border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-bold transition-all shadow-sm active:scale-[0.99] group"
+            >
+              <div className="flex items-center gap-2">
+                <MessageSquare size={15} />
+                <span>Perguntar ao Mentor</span>
+              </div>
+              <ChevronRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
             </button>
           </div>
-
-          <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
-            {latestMentorFeedback || "Você tem 3 tarefas prioritárias hoje. Comece pela reunião das 08:30 e reserve um bloco para revisar finanças."}
-          </p>
-
-          <button 
-            onClick={() => onTabChange('chat')}
-            className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-white/70 dark:bg-white/5 hover:bg-white/90 dark:hover:bg-white/10 border border-slate-200/60 dark:border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-bold transition-all shadow-sm active:scale-[0.99] group"
-          >
-            <div className="flex items-center gap-2">
-              <MessageSquare size={15} />
-              <span>Perguntar ao Mentor</span>
-            </div>
-            <ChevronRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
-          </button>
-        </div>
+        )}
 
         {/* Próximas Atividades (Mobile) */}
         <div className="glass-card p-5 relative overflow-hidden">
@@ -1443,7 +1446,7 @@ export function TabHome({ transactions, tasks, rotinas = [], onTabChange, user, 
                     Widgets visíveis na Home
                   </p>
                   <label className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                    <span>Resumo Financeiro & Mentor</span>
+                    <span>{ENABLE_MENTOR_FOCUS ? 'Resumo Financeiro & Mentor' : 'Resumo Financeiro'}</span>
                     <input
                       type="checkbox"
                       checked={showFinanceRow}
@@ -1959,9 +1962,9 @@ export function TabHome({ transactions, tasks, rotinas = [], onTabChange, user, 
 
           </div>
 
-          {/* Linha Opcional Personalizável: Resumo Financeiro & Insight do Mentor */}
+          {/* Linha Opcional Personalizável: Resumo Financeiro (& Insight do Mentor quando habilitado) */}
           {showFinanceRow && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+            <div className={`grid grid-cols-1 ${ENABLE_MENTOR_FOCUS ? 'lg:grid-cols-2' : ''} gap-4 mt-4`}>
               <div className="glass-card p-5 flex items-center justify-between">
                 <div>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">Saldo Total Disponível</span>
@@ -1985,23 +1988,25 @@ export function TabHome({ transactions, tasks, rotinas = [], onTabChange, user, 
                 </button>
               </div>
 
-              <div className="glass-card p-5 flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-xs font-bold text-blue-600 dark:text-blue-400 mb-1">
-                    <Bot size={15} />
-                    <span>Insight do Mentor IA</span>
+              {ENABLE_MENTOR_FOCUS && (
+                <div className="glass-card p-5 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-xs font-bold text-blue-600 dark:text-blue-400 mb-1">
+                      <Bot size={15} />
+                      <span>Insight do Mentor IA</span>
+                    </div>
+                    <p className="text-xs text-slate-700 dark:text-slate-200 italic truncate font-medium">
+                      {latestMentorFeedback || '"Consistência vence motivação. Foque nas prioridades de hoje."'}
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-700 dark:text-slate-200 italic truncate font-medium">
-                    {latestMentorFeedback || '"Consistência vence motivação. Foque nas prioridades de hoje."'}
-                  </p>
+                  <button
+                    onClick={() => onTabChange('chat')}
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shrink-0 cursor-pointer shadow-[0_0_15px_rgba(59,130,246,0.45)] transition-all"
+                  >
+                    Conversar
+                  </button>
                 </div>
-                <button
-                  onClick={() => onTabChange('chat')}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shrink-0 cursor-pointer shadow-[0_0_15px_rgba(59,130,246,0.45)] transition-all"
-                >
-                  Conversar
-                </button>
-              </div>
+              )}
             </div>
           )}
         </div>
