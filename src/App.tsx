@@ -39,6 +39,9 @@ import { AdminPanel } from './components/AdminPanel';
 import PainelPage from './app/painel/page';
 import { AdminProtectedRoute } from './components/AdminProtectedRoute';
 import { RootRoute } from './components/RootRoute';
+import { InviteRedeemPage } from './components/InviteRedeemPage';
+import { WelcomePage } from './components/WelcomePage';
+import { ENABLE_MENTOR_FOCUS } from './config/features';
 
 function Dashboard() {
   const accountStorage = useAccountStorage();
@@ -386,6 +389,9 @@ function Dashboard() {
       case 'goals':
         return <TabGoals goals={goals} user={user} />;
       case 'chat':
+        if (!ENABLE_MENTOR_FOCUS) {
+          return <TabHome transactions={allTransactions} goals={goals} tasks={tasks} rotinas={rotinas} onTabChange={setActiveTab} user={user} onOpenProfile={() => setIsProfileModalOpen(true)} onOpenWhatsApp={() => setIsWhatsAppModalOpen(true)} latestMentorFeedback={latestMentorFeedback} />;
+        }
         return <TabChat messages={chatMessages} setMessages={setChatMessages} transactions={transactions} tasks={tasks} setTasks={setTasks} onTabChange={setActiveTab} user={user} initialPrompt={initialChatPrompt} onPromptHandled={() => setInitialChatPrompt(null)} />;
       case 'more':
         return <TabMore user={user} onTabChange={setActiveTab} onOpenProfile={() => setIsProfileModalOpen(true)} onOpenWhatsApp={() => setIsWhatsAppModalOpen(true)} onToggleDarkMode={() => setIsDarkMode(!isDarkMode)} onLogout={handleLogout} isDarkMode={isDarkMode} />;
@@ -395,6 +401,12 @@ function Dashboard() {
         return <TabHome transactions={allTransactions} goals={goals} tasks={tasks} rotinas={rotinas} onTabChange={setActiveTab} user={user} onOpenProfile={() => setIsProfileModalOpen(true)} onOpenWhatsApp={() => setIsWhatsAppModalOpen(true)} latestMentorFeedback={latestMentorFeedback} />;
     }
   };
+
+  useEffect(() => {
+    if (!ENABLE_MENTOR_FOCUS && activeTab === 'chat') {
+      setActiveTab('home');
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -432,15 +444,17 @@ function Dashboard() {
         user={user} 
         onFeedbackGenerated={handleSaveMentorFeedback}
       />
-      <SmartCaptureModal 
-        isOpen={isSmartCaptureOpen} 
-        onClose={() => setIsSmartCaptureOpen(false)} 
-        onSubmit={async (text, imageBase64, mimeType) => {
-          setInitialChatPrompt({ text, imageBase64, mimeType });
-          setIsSmartCaptureOpen(false);
-          setActiveTab('chat');
-        }} 
-      />
+      {ENABLE_MENTOR_FOCUS && (
+        <SmartCaptureModal 
+          isOpen={isSmartCaptureOpen} 
+          onClose={() => setIsSmartCaptureOpen(false)} 
+          onSubmit={async (text, imageBase64, mimeType) => {
+            setInitialChatPrompt({ text, imageBase64, mimeType });
+            setIsSmartCaptureOpen(false);
+            setActiveTab('chat');
+          }} 
+        />
+      )}
       <Navigation 
         activeTab={activeTab} 
         onTabChange={setActiveTab} 
@@ -451,7 +465,7 @@ function Dashboard() {
         appointments={appointments} 
         tasks={tasks}
         onOpenFocusMode={() => setIsFocusModeOpen(true)}
-        onOpenSmartCapture={() => setIsSmartCaptureOpen(true)}
+        onOpenSmartCapture={ENABLE_MENTOR_FOCUS ? () => setIsSmartCaptureOpen(true) : undefined}
       />
       
       <main
@@ -472,7 +486,7 @@ function Dashboard() {
         </div>
       </main>
 
-      {activeTab !== 'chat' && activeTab !== 'focus' && (
+      {ENABLE_MENTOR_FOCUS && activeTab !== 'chat' && activeTab !== 'focus' && (
         <QuickChat user={user} onOpenFullChat={() => setActiveTab('chat')} activeTab={activeTab} transactions={transactions} tasks={tasks} />
       )}
     </div>
@@ -493,6 +507,23 @@ export default function App() {
             <Route path="/import" element={<ImportModule />} />
             <Route path="/privacidade" element={<PrivacyPolicy />} />
             <Route path="/termos" element={<TermsOfUse />} />
+            <Route path="/convite/:code" element={<InviteRedeemPage />} />
+            <Route
+              path="/boas-vindas"
+              element={
+                <ProtectedRoute>
+                  <WelcomePage />
+                </ProtectedRoute>
+              }
+            />
+            {!ENABLE_MENTOR_FOCUS && (
+              <>
+                <Route path="/mentor" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/mentor/*" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/chat" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/chat/*" element={<Navigate to="/dashboard" replace />} />
+              </>
+            )}
             <Route
               path="/painel"
               element={

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Joyride, Step, STATUS } from 'react-joyride';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 import { 
   LayoutDashboard, 
   Target, 
@@ -170,7 +171,11 @@ export function TabHelp() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <TutorialCard 
               title="Conectar WhatsApp" 
-              description="Sincronize seu WhatsApp para adicionar gastos conversando com nossa IA." 
+              description={
+                ENABLE_MENTOR_FOCUS
+                  ? 'Sincronize seu WhatsApp para adicionar gastos conversando com nossa IA.'
+                  : 'Sincronize seu WhatsApp para registrar gastos e compromissos com praticidade.'
+              } 
               icon={<MessageCircle size={24} />} 
               onClick={() => setActiveTour('whatsapp')} 
             />

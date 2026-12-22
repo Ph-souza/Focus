@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { User } from '../types';
 import { useAuth } from '../contexts/AuthContext';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 import { 
   Folder, 
   Target, 
@@ -135,18 +136,22 @@ export function TabMore({
       iconBg: 'bg-blue-600/15 border-blue-600/20',
       action: () => onTabChange('reports') 
     },
-    { 
-      id: 'mentor', 
-      name: 'Mentor IA', 
-      desc: 'Tire dúvidas e receba orientações', 
-      icon: <Bot className="w-5 h-5 text-[#6366f1]" />, 
-      iconBg: 'bg-[#6366f1]/15 border-[#6366f1]/20',
-      action: () => onTabChange('chat') 
-    },
+    ...(ENABLE_MENTOR_FOCUS
+      ? [
+          {
+            id: 'mentor',
+            name: 'Mentor IA',
+            desc: 'Tire dúvidas e receba orientações',
+            icon: <Bot className="w-5 h-5 text-[#6366f1]" />,
+            iconBg: 'bg-[#6366f1]/15 border-[#6366f1]/20',
+            action: () => onTabChange('chat'),
+          },
+        ]
+      : []),
     { 
       id: 'whatsapp', 
       name: 'Integração WhatsApp', 
-      desc: 'Conecte seu WhatsApp ao Mentor', 
+      desc: ENABLE_MENTOR_FOCUS ? 'Conecte seu WhatsApp ao Mentor' : 'Conecte seu WhatsApp ao Nexus Focus', 
       isWhatsApp: true,
       icon: <MessageCircle className="w-5 h-5 text-emerald-500" />, 
       iconBg: 'bg-emerald-500/15 border-emerald-500/20',
@@ -165,8 +170,8 @@ export function TabMore({
       id: 'mcp-connector', 
       name: 'Conectar IA (MCP)', 
       desc: 'Claude, ChatGPT, Cursor e VS Code', 
-      icon: <Link2 className="w-5 h-5 text-zinc-200" />, 
-      iconBg: 'bg-white/10 border-white/20',
+      icon: <Link2 className="w-5 h-5 text-slate-700 dark:text-zinc-200" />, 
+      iconBg: 'bg-slate-500/15 dark:bg-white/10 border-slate-500/20 dark:border-white/20',
       action: () => setIsMcpModalOpen(true) 
     },
   ];
@@ -217,7 +222,8 @@ export function TabMore({
       f.name.toLowerCase().includes(q) || 
       f.desc.toLowerCase().includes(q) ||
       (f.id === 'whatsapp' && 'whatsapp wpp zap bot mentor mensageiro'.includes(q)) ||
-      (f.id === 'ios-shortcuts' && 'ios siri atalhos shortcuts iphone apple'.includes(q))
+      (f.id === 'ios-shortcuts' && 'ios siri atalhos shortcuts iphone apple'.includes(q)) ||
+      (f.id === 'mcp-connector' && 'mcp claude chatgpt cursor vscode conector'.includes(q))
     );
   }, [searchQuery, user?.whatsappNumber, user?.iosShortcutToken]);
 
@@ -602,7 +608,9 @@ export function TabMore({
                       Criptografia Avançada
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed font-normal">
-                      Toda comunicação com o Mentor IA e o envio de dados são criptografados via HTTPS de ponta a ponta, protegidos pelo Firebase Security Rules.
+                      {ENABLE_MENTOR_FOCUS
+                        ? 'Toda comunicação com o Mentor IA e o envio de dados são criptografados via HTTPS de ponta a ponta, protegidos pelo Firebase Security Rules.'
+                        : 'Toda comunicação e o envio de dados no Nexus Focus são criptografados via HTTPS de ponta a ponta, protegidos pelo Firebase Security Rules.'}
                     </p>
                   </div>
                 </div>

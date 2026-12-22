@@ -72,7 +72,7 @@ export function McpConnectorModal({ isOpen, onClose, user }: McpConnectorModalPr
 
   const mcpServerUrl = (
     (import.meta as any).env?.VITE_MCP_SERVER_URL ||
-    'https://nexus-focus-mcp.onrender.com/mcp'
+    'https://nexus-focus.onrender.com/mcp'
   ).trim();
 
   useEffect(() => {
@@ -142,7 +142,7 @@ export function McpConnectorModal({ isOpen, onClose, user }: McpConnectorModalPr
       await setDoc(doc(db, 'users', activeUid, 'mcp_tokens', tokenId), {
         id: tokenId,
         uid: activeUid,
-        name: tokenName.trim() || 'Assistente IA Pessoal',
+        name: tokenName.trim() || 'Conector MCP Pessoal',
         displayPrefix,
         tokenHash, // Apenas o hash SHA-256 é armazenado!
         scopes,

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 import { 
   X, 
   Users, 
@@ -320,10 +321,12 @@ export function FamilyVaultModal() {
                         </div>
                         <div>
                           <h5 className="text-xs font-bold text-slate-900 dark:text-white">
-                            IA Classifica Sozinha
+                            {ENABLE_MENTOR_FOCUS ? 'IA Classifica Sozinha' : 'Separação Clara de Despesas'}
                           </h5>
                           <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
-                            Ao falar no WhatsApp ou Siri "compras do mercado", a IA joga direto no cofre da Família.
+                            {ENABLE_MENTOR_FOCUS
+                              ? 'Ao falar no WhatsApp ou Siri "compras do mercado", a IA joga direto no cofre da Família.'
+                              : 'Separe gastos pessoais e despesas da casa no Cofre Familiar sem misturar saldos.'}
                           </p>
                         </div>
                       </div>

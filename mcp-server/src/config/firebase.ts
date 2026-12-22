@@ -10,6 +10,7 @@ export interface FirebaseServices {
 }
 
 let injectedServices: FirebaseServices | null = null;
+let hostServices: FirebaseServices | null = null;
 let initializedServices: FirebaseServices | null = null;
 
 /**
@@ -17,6 +18,13 @@ let initializedServices: FirebaseServices | null = null;
  */
 export function setFirebaseServicesForTesting(services: FirebaseServices | null): void {
   injectedServices = services;
+}
+
+/**
+ * Permite reutilizar o singleton do Firebase Admin já inicializado pelo server.ts principal.
+ */
+export function setHostFirebaseServices(services: FirebaseServices | null): void {
+  hostServices = services;
 }
 
 function parseServiceAccountKey(rawKey: string): Record<string, any> {
@@ -49,6 +57,7 @@ function parseServiceAccountKey(rawKey: string): Record<string, any> {
 
 export function getFirebaseServices(): FirebaseServices {
   if (injectedServices) return injectedServices;
+  if (hostServices) return hostServices;
   if (initializedServices) return initializedServices;
 
   const env = getEnv();

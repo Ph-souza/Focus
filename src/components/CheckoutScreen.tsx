@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { getApiUrl } from '../lib/api';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 import './CheckoutScreen.css';
 
 export function CheckoutScreen() {
@@ -290,7 +291,15 @@ export function CheckoutScreen() {
               </h1>
               <p className="lead">Tudo o que você precisa para organizar o dia e cuidar do seu dinheiro, em um só lugar.</p>
               
-              <div className="visual-stage" role="img" aria-label="Ilustração dos recursos Nexus Focus: tarefas organizadas, finanças, um temporizador de foco e o Mentor IA.">
+              <div
+                className="visual-stage"
+                role="img"
+                aria-label={
+                  ENABLE_MENTOR_FOCUS
+                    ? 'Ilustração dos recursos Nexus Focus: tarefas organizadas, finanças, um temporizador de foco e o Mentor IA.'
+                    : 'Ilustração dos recursos Nexus Focus: tarefas organizadas, projetos, finanças e um temporizador de foco.'
+                }
+              >
                 <svg className="orbit-art" viewBox="0 0 520 320" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
                   <defs>
                     <radialGradient id="halo">
@@ -348,15 +357,17 @@ export function CheckoutScreen() {
                   <div><strong>Hora de focar.</strong><small>Um passo por vez</small></div>
                 </div>
 
-                <div className="float-card mentor-card" aria-hidden="true">
-                  <span className="mentor-emblem">
-                    <svg className="icon" viewBox="0 0 24 24">
-                      <path d="M8 4H6a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h2v3l4-3h6a3 3 0 0 0 3-3v-3"/>
-                      <path d="m16 2 1.7 4.3L22 8l-4.3 1.7L16 14l-1.7-4.3L10 8l4.3-1.7ZM7 14h5"/>
-                    </svg>
-                  </span>
-                  <span className="mentor-copy"><strong>Mentor IA</strong><span>com você</span></span>
-                </div>
+                {ENABLE_MENTOR_FOCUS && (
+                  <div className="float-card mentor-card" aria-hidden="true">
+                    <span className="mentor-emblem">
+                      <svg className="icon" viewBox="0 0 24 24">
+                        <path d="M8 4H6a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h2v3l4-3h6a3 3 0 0 0 3-3v-3"/>
+                        <path d="m16 2 1.7 4.3L22 8l-4.3 1.7L16 14l-1.7-4.3L10 8l4.3-1.7ZM7 14h5"/>
+                      </svg>
+                    </span>
+                    <span className="mentor-copy"><strong>Mentor IA</strong><span>com você</span></span>
+                  </div>
+                )}
               </div>
 
               <ul className="benefits">
@@ -372,10 +383,17 @@ export function CheckoutScreen() {
                   <span className="benefit-icon"><svg className="icon" aria-hidden="true"><use href="#i-calendar"/></svg></span>
                   <div><b>Agenda e foco</b><p>Abra espaço para o que importa.</p></div>
                 </li>
-                <li>
-                  <span className="benefit-icon"><svg className="icon" aria-hidden="true"><use href="#i-spark"/></svg></span>
-                  <div><b>Mentor IA</b><p>Uma ajuda para seguir em frente.</p></div>
-                </li>
+                {ENABLE_MENTOR_FOCUS ? (
+                  <li>
+                    <span className="benefit-icon"><svg className="icon" aria-hidden="true"><use href="#i-spark"/></svg></span>
+                    <div><b>Mentor IA</b><p>Uma ajuda para seguir em frente.</p></div>
+                  </li>
+                ) : (
+                  <li>
+                    <span className="benefit-icon"><svg className="icon" aria-hidden="true"><use href="#i-spark"/></svg></span>
+                    <div><b>Metas e constância</b><p>Acompanhe sua evolução no dia a dia.</p></div>
+                  </li>
+                )}
               </ul>
             </section>
 

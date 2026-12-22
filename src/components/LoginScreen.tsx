@@ -1,21 +1,80 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Shield, AlertCircle, Loader2, Sparkles } from 'lucide-react';
+import { Shield, AlertCircle, Loader2, Sparkles, Mail } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
+import { User as FirebaseUser } from 'firebase/auth';
 import { useAuth } from '../contexts/AuthContext';
-import { db, mapAuthError } from '../lib/firebase';
+import { db, loginWithEmail, registerWithEmail, mapAuthError } from '../lib/firebase';
+import {
+  consumePendingInviteRedirect,
+  peekPendingInviteRedirect,
+  savePendingInviteRedirect,
+} from '../lib/inviteRedirect';
 import { NexusFocusLogo } from './AuraLogo';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 
 export function LoginScreen() {
   const { currentUser, isLoading, loginWithGoogle, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const isCheckoutIntent = searchParams.get('intent') === 'checkout';
+
+  const queryRedirectParam = searchParams.get('redirect');
+  const locationFromPathname = (location.state as any)?.from?.pathname as string | undefined;
+  const initialModeParam = searchParams.get('mode');
+
+  const pendingInvitePath = peekPendingInviteRedirect(queryRedirectParam, locationFromPathname);
+
+  const [showEmailForm, setShowEmailForm] = useState<boolean>(
+    initialModeParam === 'register' || initialModeParam === 'email'
+  );
+  const [isRegisterMode, setIsRegisterMode] = useState<boolean>(initialModeParam === 'register');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isVerifyingUserDoc, setIsVerifyingUserDoc] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Persiste o destino `/convite/:code` no sessionStorage caso venha via URL/state (resiliente a signInWithRedirect)
+  useEffect(() => {
+    if (queryRedirectParam) {
+      savePendingInviteRedirect(queryRedirectParam);
+    } else if (locationFromPathname) {
+      savePendingInviteRedirect(locationFromPathname);
+    }
+  }, [queryRedirectParam, locationFromPathname]);
+
+  const navigateAfterAuthenticated = useCallback(
+    async (user: FirebaseUser) => {
+      const inviteTarget = consumePendingInviteRedirect(queryRedirectParam, locationFromPathname);
+      if (inviteTarget) {
+        navigate(inviteTarget, { replace: true });
+        return;
+      }
+
+      const userDocRef = doc(db, 'users', user.uid);
+      const userDocSnap = await getDoc(userDocRef);
+      const data = userDocSnap.data();
+      const hasPaidAccess =
+        userDocSnap.exists() &&
+        Boolean(
+          data?.isPremium === true ||
+            data?.status === 'active' ||
+            data?.role === 'admin_pro'
+        );
+
+      if (hasPaidAccess) {
+        navigate('/dashboard', { replace: true });
+      } else {
+        navigate('/checkout', { replace: true });
+      }
+    },
+    [queryRedirectParam, locationFromPathname, navigate]
+  );
 
   // Redirecionamento e verificação caso o usuário já esteja autenticado
   useEffect(() => {
@@ -25,28 +84,12 @@ export function LoginScreen() {
       if (!isLoading && currentUser) {
         setIsVerifyingUserDoc(true);
         try {
-          const userDocRef = doc(db, 'users', currentUser.uid);
-          const userDocSnap = await getDoc(userDocRef);
-
-          if (!isMounted) return;
-
-          // Acesso ao /dashboard apenas com pagamento confirmado no Firestore (isPremium === true)
-          const data = userDocSnap.data();
-          const hasPaidAccess = userDocSnap.exists() && Boolean(
-            data?.isPremium === true ||
-            data?.status === 'active' ||
-            data?.role === 'admin_pro'
-          );
-
-          if (hasPaidAccess) {
-            navigate('/dashboard', { replace: true });
-          } else {
-            navigate('/checkout', { replace: true });
-          }
+          await navigateAfterAuthenticated(currentUser);
         } catch (err) {
           console.error('[LoginScreen] Erro ao verificar documento existente:', err);
           if (!isMounted) return;
-          navigate('/checkout', { replace: true });
+          const fallbackInvite = consumePendingInviteRedirect(queryRedirectParam, locationFromPathname);
+          navigate(fallbackInvite || '/checkout', { replace: true });
         } finally {
           if (isMounted) {
             setIsVerifyingUserDoc(false);
@@ -60,37 +103,23 @@ export function LoginScreen() {
     return () => {
       isMounted = false;
     };
-  }, [isLoading, currentUser, navigate]);
+  }, [isLoading, currentUser, navigateAfterAuthenticated, queryRedirectParam, locationFromPathname, navigate]);
 
-  // Regra 2: Lógica do Pós-Login com Google Auth
+  // Pós-Login com Google Auth
   const handleGoogleClick = async () => {
     try {
       setErrorMsg(null);
       setIsSubmitting(true);
+      if (pendingInvitePath) {
+        savePendingInviteRedirect(pendingInvitePath);
+      }
       if (currentUser) {
-        // Se já havia uma sessão, desconecta para permitir selecionar outra conta Google
         await logout();
       }
       const user = await loginWithGoogle();
 
       if (user) {
-        // Assim que o login via Google for concluído com sucesso:
-        // Verifique a existência do documento users/{uid} e status de pagamento no Firestore
-        const userDocRef = doc(db, 'users', user.uid);
-        const userDocSnap = await getDoc(userDocRef);
-        const data = userDocSnap.data();
-        const hasPaidAccess = userDocSnap.exists() && Boolean(
-          data?.isPremium === true ||
-          data?.status === 'active' ||
-          data?.role === 'admin_pro'
-        );
-
-        // Se pagamento confirmado -> /dashboard. Se não confirmado / novo -> /checkout
-        if (hasPaidAccess) {
-          navigate('/dashboard', { replace: true });
-        } else {
-          navigate('/checkout', { replace: true });
-        }
+        await navigateAfterAuthenticated(user);
         return;
       }
     } catch (err: any) {
@@ -102,7 +131,41 @@ export function LoginScreen() {
     }
   };
 
-  // Regra 4: Estado de loading durante resolução para evitar flashes
+  // Pós-Login ou Cadastro (Signup) com E-mail e Senha
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !password.trim()) {
+      setErrorMsg('Informe seu e-mail e senha para continuar.');
+      return;
+    }
+    if (isRegisterMode && !fullName.trim()) {
+      setErrorMsg('Informe seu nome para criar a conta.');
+      return;
+    }
+
+    try {
+      setErrorMsg(null);
+      setIsSubmitting(true);
+      if (pendingInvitePath) {
+        savePendingInviteRedirect(pendingInvitePath);
+      }
+
+      const result = isRegisterMode
+        ? await registerWithEmail(email, password, fullName)
+        : await loginWithEmail(email, password);
+
+      if (result?.user) {
+        await navigateAfterAuthenticated(result.user);
+      }
+    } catch (err: any) {
+      console.error('Email auth error:', err);
+      const mapped = mapAuthError(err);
+      setErrorMsg(mapped.message || 'Falha na autenticação por e-mail. Verifique os dados.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   if (isLoading || isVerifyingUserDoc) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#09090b] text-white">
@@ -117,7 +180,6 @@ export function LoginScreen() {
       {/* Soft Ambient Light Glow Overlay */}
       <div className="absolute inset-0 bg-radial-[circle_at_center_top] from-white/30 via-transparent to-transparent pointer-events-none" />
 
-      {/* Top Spacer to balance vertical centering */}
       <div className="h-2 sm:h-6 w-full shrink-0" />
 
       {/* Main Center Container */}
@@ -139,9 +201,21 @@ export function LoginScreen() {
 
         {/* Impact Section / Contextual Rendering */}
         <div className="flex flex-col items-center mb-6 sm:mb-8">
-          {isCheckoutIntent ? (
+          {pendingInvitePath ? (
             <>
-              {/* Visual Step Indicator Badge */}
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50/95 backdrop-blur-md border border-blue-200 text-blue-700 text-xs font-semibold mb-3.5 shadow-sm">
+                <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                <span>Convite Elite Vitalício pronto para resgate</span>
+              </div>
+              <h2 className="text-xl sm:text-2xl lg:text-[28px] font-bold tracking-tight text-zinc-900 mb-2 sm:mb-2.5 leading-snug">
+                Identifique-se para ativar seu convite
+              </h2>
+              <p className="text-zinc-600 text-sm sm:text-base max-w-md leading-relaxed">
+                Entre ou crie sua conta gratuita para vincular seu <strong className="text-zinc-800">Acesso Vitalício</strong> e voltar automaticamente ao resgate.
+              </p>
+            </>
+          ) : isCheckoutIntent ? (
+            <>
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50/90 backdrop-blur-md border border-blue-200/80 text-blue-700 text-xs font-semibold mb-3.5 shadow-sm">
                 <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
                 <span>Passo 1 de 2: Autenticação</span>
@@ -159,7 +233,9 @@ export function LoginScreen() {
                 Sua rotina, mais inteligente.
               </h2>
               <p className="text-zinc-600 text-sm sm:text-base max-w-md leading-relaxed">
-                Seu assistente pessoal para organização, produtividade e controle financeiro em uma única experiência.
+                {ENABLE_MENTOR_FOCUS
+                  ? 'Seu assistente pessoal para organização, produtividade e controle financeiro em uma única experiência.'
+                  : 'Seu espaço integrado para produtividade, projetos, rotina e controle financeiro em uma única experiência.'}
               </p>
             </>
           )}
@@ -178,13 +254,14 @@ export function LoginScreen() {
             </motion.div>
           )}
 
-          {/* Clean Official Google Sign-In Button with Contextual Label */}
+          {/* Google Sign-In Button */}
           <button
+            type="button"
             onClick={handleGoogleClick}
             disabled={isSubmitting || isLoading}
             className="w-full bg-white hover:bg-zinc-50 text-zinc-900 font-bold py-3.5 px-5 rounded-2xl border border-zinc-200/80 shadow-[0_4px_16px_rgba(0,0,0,0.05)] hover:shadow-[0_6px_22px_rgba(0,0,0,0.09)] transition-all duration-200 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-3 cursor-pointer"
           >
-            {isSubmitting ? (
+            {isSubmitting && !showEmailForm ? (
               <>
                 <Loader2 className="w-5 h-5 animate-spin text-zinc-700" />
                 <span className="text-sm sm:text-base font-bold text-zinc-800">
@@ -193,7 +270,6 @@ export function LoginScreen() {
               </>
             ) : (
               <>
-                {/* Official Google G Logo SVG */}
                 <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
                   <path
                     fill="#4285F4"
@@ -213,14 +289,94 @@ export function LoginScreen() {
                   />
                 </svg>
                 <span className="text-[15px] sm:text-base font-bold text-zinc-900 tracking-normal">
-                  {isCheckoutIntent ? 'Começar com Google' : 'Entrar com o Google'}
+                  {pendingInvitePath
+                    ? 'Continuar com Google'
+                    : isCheckoutIntent
+                    ? 'Começar com Google'
+                    : 'Entrar com o Google'}
                 </span>
               </>
             )}
           </button>
 
-          {/* Contextual Footnote when intent=checkout */}
-          {isCheckoutIntent && (
+          {/* Alternativa com E-mail e Senha (Login e Criação de Conta) */}
+          {!showEmailForm ? (
+            <button
+              type="button"
+              onClick={() => {
+                setErrorMsg(null);
+                setShowEmailForm(true);
+              }}
+              className="mt-3 w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100/80 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>Usar e-mail e senha (entrar ou criar conta)</span>
+            </button>
+          ) : (
+            <form onSubmit={handleEmailSubmit} className="mt-4 pt-4 border-t border-zinc-200/80 space-y-2.5 text-left">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-bold text-zinc-800">
+                  {isRegisterMode ? 'Criar nova conta' : 'Entrar com e-mail'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setIsRegisterMode(!isRegisterMode);
+                  }}
+                  className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                >
+                  {isRegisterMode ? 'Já tenho conta' : 'Criar conta nova'}
+                </button>
+              </div>
+
+              {isRegisterMode && (
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Seu nome"
+                  autoComplete="name"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-blue-500"
+                />
+              )}
+
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Seu e-mail"
+                autoComplete="email"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-blue-500"
+              />
+
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Sua senha (mín. 6 caracteres)"
+                autoComplete={isRegisterMode ? 'new-password' : 'current-password'}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-blue-500"
+              />
+
+              <button
+                type="submit"
+                disabled={isSubmitting || isLoading}
+                className="w-full py-3 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-sm transition-colors disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>{isRegisterMode ? 'Criando conta...' : 'Entrando...'}</span>
+                  </>
+                ) : (
+                  <span>{isRegisterMode ? 'Criar conta e continuar' : 'Entrar com e-mail'}</span>
+                )}
+              </button>
+            </form>
+          )}
+
+          {isCheckoutIntent && !pendingInvitePath && (
             <p className="text-[11px] sm:text-xs text-zinc-500 text-center mt-3.5 leading-relaxed">
               Você será redirecionado para o pagamento seguro após criar a conta
             </p>
@@ -248,14 +404,14 @@ export function LoginScreen() {
             <div className="h-px flex-1 bg-zinc-200/80" />
             <div className="flex items-center gap-1.5 text-zinc-500 text-[11px] sm:text-xs shrink-0 font-normal">
               <Shield className="w-3.5 h-3.5 text-zinc-500 stroke-[1.75]" />
-              <span>Autenticação segura via Google Single Sign-On</span>
+              <span>Autenticação criptografada via Firebase Auth</span>
             </div>
             <div className="h-px flex-1 bg-zinc-200/80" />
           </div>
         </div>
       </motion.div>
 
-      {/* Footer Terms: Docked cleanly to the screen bottom */}
+      {/* Footer Terms */}
       <footer className="w-full relative z-10 pb-2 sm:pb-3 text-center shrink-0">
         <p className="text-zinc-500 text-xs text-center max-w-md mx-auto leading-relaxed">
           Ao continuar, você concorda com nossos{' '}

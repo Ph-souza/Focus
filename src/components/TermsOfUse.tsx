@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { ArrowLeft, Shield } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 
 export function TermsOfUse() {
   // Scroll to top on mount
@@ -41,17 +42,23 @@ export function TermsOfUse() {
 
           <section className="space-y-6">
             <p>
-              Bem-vindo ao Nexus Focus, um produto desenvolvido pela Nexus IT. Ao acessar nossa plataforma, utilizar o Mentor IA ou interagir com nossos serviços via WhatsApp, você concorda integralmente com os termos descritos abaixo.
+              {ENABLE_MENTOR_FOCUS
+                ? 'Bem-vindo ao Nexus Focus, um produto desenvolvido pela Nexus IT. Ao acessar nossa plataforma, utilizar o Mentor IA ou interagir com nossos serviços via WhatsApp, você concorda integralmente com os termos descritos abaixo.'
+                : 'Bem-vindo ao Nexus Focus, um produto desenvolvido pela Nexus IT. Ao acessar nossa plataforma ou utilizar nossos serviços e integrações, você concorda integralmente com os termos descritos abaixo.'}
             </p>
 
             <h2 className="text-2xl text-zinc-900 dark:text-zinc-100">1. Aceitação e Descrição do Serviço</h2>
             <p>
-              O Nexus Focus é um ecossistema de gestão de rotina e controle financeiro. A assinatura corporativa ("Nexus Focus Pro") concede acesso irrestrito a funcionalidades que incluem, mas não se limitam a: sincronização em nuvem, gestão de caixinhas, Timeboxing e interação com nosso Mentor IA (via painel web e WhatsApp).
+              {ENABLE_MENTOR_FOCUS
+                ? 'O Nexus Focus é um ecossistema de gestão de rotina e controle financeiro. A assinatura corporativa ("Nexus Focus Pro") concede acesso irrestrito a funcionalidades que incluem, mas não se limitam a: sincronização em nuvem, gestão de caixinhas, Timeboxing e interação com nosso Mentor IA (via painel web e WhatsApp).'
+                : 'O Nexus Focus é um ecossistema de gestão de rotina, projetos e controle financeiro. O acesso completo concede funcionalidades que incluem sincronização em nuvem, agenda e modo foco Zen, gestão de projetos, metas e cofres financeiros.'}
             </p>
 
             <h2 className="text-2xl text-zinc-900 dark:text-zinc-100">2. Natureza das Informações (Isenção de Responsabilidade Financeira)</h2>
             <p>
-              O Mentor IA e os relatórios gerados pela plataforma utilizam inteligência artificial para organizar seus dados e sugerir otimizações de rotina e gastos. No entanto, o Nexus Focus não atua como consultoria financeira, de investimentos, contábil ou jurídica. As dicas financeiras (ex: "Dica Financeira do Dia") são sugestões automatizadas baseadas em seus inputs. O usuário é o único responsável por suas decisões financeiras.
+              {ENABLE_MENTOR_FOCUS
+                ? 'O Mentor IA e os relatórios gerados pela plataforma utilizam inteligência artificial para organizar seus dados e sugerir otimizações de rotina e gastos. No entanto, o Nexus Focus não atua como consultoria financeira, de investimentos, contábil ou jurídica. As dicas financeiras (ex: "Dica Financeira do Dia") são sugestões automatizadas baseadas em seus inputs. O usuário é o único responsável por suas decisões financeiras.'
+                : 'Os relatórios, gráficos e indicadores gerados pela plataforma organizam os dados inseridos por você para apoiar sua gestão pessoal. O Nexus Focus não atua como consultoria financeira, de investimentos, contábil ou jurídica. O usuário é o único responsável por suas decisões financeiras.'}
             </p>
 
             <h2 className="text-2xl text-zinc-900 dark:text-zinc-100">3. Assinatura, Faturamento e Cancelamento</h2>
@@ -62,13 +69,19 @@ export function TermsOfUse() {
             </ul>
 
             <h2 className="text-2xl text-zinc-900 dark:text-zinc-100">4. Uso Aceitável e Integração com WhatsApp</h2>
-            <p>Ao utilizar a integração do Mentor via WhatsApp (provida pela Meta Cloud API), você concorda em:</p>
+            <p>
+              {ENABLE_MENTOR_FOCUS
+                ? 'Ao utilizar a integração do Mentor via WhatsApp (provida pela Meta Cloud API), você concorda em:'
+                : 'Ao utilizar a integração com WhatsApp (provida pela Meta Cloud API), você concorda em:'}
+            </p>
             <ul className="list-disc pl-5 space-y-2 marker:text-emerald-500">
               <li>Não enviar mensagens em massa, correntes ou qualquer conteúdo que viole as diretrizes da Meta.</li>
               <li>Ser o titular e responsável pelo número de telefone conectado à sua conta através do nosso sistema de autenticação segura.</li>
             </ul>
             <p>
-              A Nexus IT reserva-se o direito de desconectar o número ou suspender a conta caso seja detectado uso abusivo, fraudulento ou sobrecarga intencional dos nossos servidores de Inteligência Artificial.
+              {ENABLE_MENTOR_FOCUS
+                ? 'A Nexus IT reserva-se o direito de desconectar o número ou suspender a conta caso seja detectado uso abusivo, fraudulento ou sobrecarga intencional dos nossos servidores de Inteligência Artificial.'
+                : 'A Nexus IT reserva-se o direito de desconectar o número ou suspender a conta caso seja detectado uso abusivo, fraudulento ou sobrecarga intencional dos nossos servidores.'}
             </p>
 
             <h2 className="text-2xl text-zinc-900 dark:text-zinc-100">5. Disponibilidade do Sistema (SLA)</h2>

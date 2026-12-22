@@ -15,12 +15,18 @@ interface McpJwtPayload {
 
 function getJwtSecret(): Buffer {
   const env = getEnv();
-  if (!env.MCP_JWT_SECRET || env.MCP_JWT_SECRET.length < 32) {
-    throw new Error(
-      "MCP_JWT_SECRET não configurado ou menor que 32 caracteres. Configure uma chave forte nas variáveis de ambiente."
-    );
+  if (env.MCP_JWT_SECRET && env.MCP_JWT_SECRET.length >= 32) {
+    return Buffer.from(env.MCP_JWT_SECRET, "utf8");
   }
-  return Buffer.from(env.MCP_JWT_SECRET, "utf8");
+  if (env.FIREBASE_SERVICE_ACCOUNT_KEY && env.FIREBASE_SERVICE_ACCOUNT_KEY.length >= 32) {
+    return crypto
+      .createHmac("sha256", "nexus-focus-mcp-oauth-jwt-v1")
+      .update(env.FIREBASE_SERVICE_ACCOUNT_KEY, "utf8")
+      .digest();
+  }
+  throw new Error(
+    "MCP_JWT_SECRET não configurado ou menor que 32 caracteres. Configure uma chave forte nas variáveis de ambiente."
+  );
 }
 
 function base64UrlEncodeJson(obj: unknown): string {

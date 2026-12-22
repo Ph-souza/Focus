@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { ArrowLeft, Shield } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ENABLE_MENTOR_FOCUS } from '../config/features';
 
 export function PrivacyPolicy() {
   // Scroll to top on mount
@@ -41,7 +42,9 @@ export function PrivacyPolicy() {
 
           <section className="space-y-6">
             <p>
-              A Nexus IT valoriza a privacidade dos usuários do Nexus Focus. Esta Política de Privacidade explica como coletamos, usamos, compartilhamos e protegemos suas informações pessoais ao utilizar nossa plataforma, site e serviços integrados, incluindo o Mentor IA e a integração via WhatsApp.
+              {ENABLE_MENTOR_FOCUS
+                ? 'A Nexus IT valoriza a privacidade dos usuários do Nexus Focus. Esta Política de Privacidade explica como coletamos, usamos, compartilhamos e protegemos suas informações pessoais ao utilizar nossa plataforma, site e serviços integrados, incluindo o Mentor IA e a integração via WhatsApp.'
+                : 'A Nexus IT valoriza a privacidade dos usuários do Nexus Focus. Esta Política de Privacidade explica como coletamos, usamos, compartilhamos e protegemos suas informações pessoais ao utilizar nossa plataforma, site e serviços integrados.'}
             </p>
 
             <h2 className="text-2xl text-zinc-900 dark:text-zinc-100">1. Informações que Coletamos</h2>
@@ -49,15 +52,22 @@ export function PrivacyPolicy() {
             <ul className="list-disc pl-5 space-y-2 marker:text-emerald-500">
               <li><strong>Dados de Conta e Autenticação:</strong> Ao criar uma conta (ex: via Google), coletamos seu nome, endereço de e-mail e foto de perfil para autenticação segura.</li>
               <li><strong>Dados Financeiros e de Rotina:</strong> Informações que você insere voluntariamente na plataforma, como orçamentos, metas, categorias de gastos e tarefas.</li>
-              <li><strong>Dados de Interação (WhatsApp e Mentor IA):</strong> Mensagens de texto ou áudio enviadas ao nosso número oficial de WhatsApp para o registro automatizado de rotinas e gastos.</li>
+              <li>
+                <strong>{ENABLE_MENTOR_FOCUS ? 'Dados de Interação (WhatsApp e Mentor IA):' : 'Dados de Integrações:'}</strong>{' '}
+                {ENABLE_MENTOR_FOCUS
+                  ? 'Mensagens de texto ou áudio enviadas ao nosso número oficial de WhatsApp para o registro automatizado de rotinas e gastos.'
+                  : 'Registros enviados por integrações conectadas voluntariamente por você (como WhatsApp ou Atalhos iOS) para organização de rotinas e lançamentos.'}
+              </li>
               <li><strong>Dados de Pagamento:</strong> Não armazenamos os dados do seu cartão de crédito. Todo o processamento financeiro das assinaturas é feito com criptografia de ponta a ponta por nosso parceiro oficial (Mercado Pago).</li>
             </ul>
 
             <h2 className="text-2xl text-zinc-900 dark:text-zinc-100">2. Como Usamos Suas Informações</h2>
             <p>Seus dados são utilizados estritamente para o funcionamento e aprimoramento do ecossistema Nexus Focus:</p>
             <ul className="list-disc pl-5 space-y-2 marker:text-emerald-500">
-              <li>Fornecer o raciocínio financeiro em tempo real através do Mentor IA.</li>
-              <li>Sincronizar seu fluxo de caixa e tarefas entre a plataforma web e o WhatsApp.</li>
+              {ENABLE_MENTOR_FOCUS && (
+                <li>Fornecer o raciocínio financeiro em tempo real através do Mentor IA.</li>
+              )}
+              <li>Sincronizar seu fluxo de caixa, projetos e tarefas entre seus dispositivos na plataforma web e integrações ativas.</li>
               <li>Processar o faturamento da sua assinatura Pro via Mercado Pago.</li>
               <li>Enviar alertas de segurança, atualizações técnicas e avisos de rotina (Timeboxing/Metas).</li>
             </ul>
@@ -67,7 +77,12 @@ export function PrivacyPolicy() {
             <ul className="list-disc pl-5 space-y-2 marker:text-emerald-500">
               <li><strong>Infraestrutura Cloud:</strong> Google Cloud / Firebase para armazenamento de banco de dados seguro em tempo real.</li>
               <li><strong>Processamento de Pagamentos:</strong> Mercado Pago, exclusivamente para o faturamento da assinatura.</li>
-              <li><strong>Comunicações Integradas:</strong> Meta (WhatsApp API) para viabilizar as interações com o Mentor IA.</li>
+              <li>
+                <strong>Comunicações Integradas:</strong>{' '}
+                {ENABLE_MENTOR_FOCUS
+                  ? 'Meta (WhatsApp API) para viabilizar as interações com o Mentor IA.'
+                  : 'Meta (WhatsApp API) para viabilizar os registros rápidos quando ativados pelo usuário.'}
+              </li>
             </ul>
 
             <h2 className="text-2xl text-zinc-900 dark:text-zinc-100">4. Segurança dos Dados</h2>
