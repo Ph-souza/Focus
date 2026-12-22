@@ -46,7 +46,7 @@ const PILLARS = [
     title: 'Conecte sua própria IA via MCP',
     description:
       'Conecte os chats que você já utiliza diretamente aos seus dados do Focus via protocolo MCP.',
-    badge: 'Em breve',
+    badge: 'Novo',
   },
 ] as const;
 

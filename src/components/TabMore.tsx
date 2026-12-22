@@ -27,9 +27,11 @@ import {
   Shield,
   LifeBuoy,
   Database,
-  Smartphone
+  Smartphone,
+  Link2
 } from 'lucide-react';
 import { IosShortcutModal } from './IosShortcutModal';
+import { McpConnectorModal } from './McpConnectorModal';
 
 interface TabMoreProps {
   user: User | null;
@@ -63,6 +65,7 @@ export function TabMore({
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isIosModalOpen, setIsIosModalOpen] = useState(false);
+  const [isMcpModalOpen, setIsMcpModalOpen] = useState(false);
 
   // Estado das Notas rápidas com persistência local
   const [notes, setNotes] = useState<NoteItem[]>(() => {
@@ -163,6 +166,14 @@ export function TabMore({
       iconBg: 'bg-purple-500/15 border-purple-500/20',
       action: () => setIsIosModalOpen(true) 
     },
+    { 
+      id: 'mcp-connector', 
+      name: 'Conectar IA (MCP)', 
+      desc: 'Claude, ChatGPT, Cursor e VS Code', 
+      icon: <Link2 className="w-5 h-5 text-slate-700 dark:text-zinc-200" />, 
+      iconBg: 'bg-slate-500/15 dark:bg-white/10 border-slate-500/20 dark:border-white/20',
+      action: () => setIsMcpModalOpen(true) 
+    },
   ];
 
   // 2. Definição da Seção Conta (Lista Vertical)
@@ -211,7 +222,8 @@ export function TabMore({
       f.name.toLowerCase().includes(q) || 
       f.desc.toLowerCase().includes(q) ||
       (f.id === 'whatsapp' && 'whatsapp wpp zap bot mentor mensageiro'.includes(q)) ||
-      (f.id === 'ios-shortcuts' && 'ios siri atalhos shortcuts iphone apple'.includes(q))
+      (f.id === 'ios-shortcuts' && 'ios siri atalhos shortcuts iphone apple'.includes(q)) ||
+      (f.id === 'mcp-connector' && 'mcp claude chatgpt cursor vscode conector'.includes(q))
     );
   }, [searchQuery, user?.whatsappNumber, user?.iosShortcutToken]);
 
@@ -636,6 +648,13 @@ export function TabMore({
       <IosShortcutModal
         isOpen={isIosModalOpen}
         onClose={() => setIsIosModalOpen(false)}
+        user={user}
+      />
+
+      {/* Modal Conectar IA Externa via MCP */}
+      <McpConnectorModal
+        isOpen={isMcpModalOpen}
+        onClose={() => setIsMcpModalOpen(false)}
         user={user}
       />
     </motion.div>

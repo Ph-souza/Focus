@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../dist/mcp-server/src",
+    "sourceMap": false
+  }
+}

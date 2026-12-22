@@ -26,6 +26,8 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { format } from 'date-fns';
+import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { auth, db } from '../lib/firebase';
 import { User } from '../types';
 
 
@@ -105,7 +107,111 @@ export function TabProjetos({ user, onTabChange }: TabProjetosProps) {
   // Modal / Feedback Rápido
   const [notificationMsg, setNotificationMsg] = useState<string | null>(null);
 
-  // Sincronizar com localStorage
+  const activeUid = auth.currentUser?.uid || user?.id || '';
+
+  // Sincronização em tempo real com Cloud Firestore (users/{uid}/projects e users/{uid}/project_tasks)
+  useEffect(() => {
+    if (!activeUid) return;
+
+    const projCol = collection(db, 'users', activeUid, 'projects');
+    const unsubProj = onSnapshot(
+      projCol,
+      (snap) => {
+        if (snap.empty) {
+          // Migração transparente em memória caso existam projetos locais ainda não espelhados na nuvem
+          try {
+            const localRaw = accountStorage.getItem('nexus_focus_projects_list');
+            const localProjects: ProjectItem[] = localRaw ? JSON.parse(localRaw) : [];
+            if (localProjects.length > 0) {
+              localProjects.forEach((p) => {
+                if (p.id) {
+                  setDoc(doc(db, 'users', activeUid, 'projects', String(p.id)), {
+                    ...p,
+                    updatedAt: serverTimestamp(),
+                  }, { merge: true }).catch(() => {});
+                }
+              });
+            }
+          } catch {
+            // Ignora erro local
+          }
+          return;
+        }
+
+        const cloudProjects: ProjectItem[] = [];
+        snap.forEach((d) => {
+          const data = d.data() || {};
+          cloudProjects.push({
+            id: d.id,
+            name: String(data.name || 'Projeto'),
+            description: String(data.description || ''),
+            category: (data.category as ProjectItem['category']) || 'Geral',
+            deadline: String(data.deadline || ''),
+            iconBg: data.iconBg,
+            tags: Array.isArray(data.tags) ? data.tags : [],
+            members: Array.isArray(data.members) ? data.members : undefined,
+          });
+        });
+        setProjects(cloudProjects);
+      },
+      (err) => {
+        console.warn('[TabProjetos] Aviso ao sincronizar projetos do Firestore:', err);
+      }
+    );
+
+    const tasksCol = collection(db, 'users', activeUid, 'project_tasks');
+    const unsubTasks = onSnapshot(
+      tasksCol,
+      (snap) => {
+        if (snap.empty) {
+          try {
+            const localTasksRaw = accountStorage.getItem('nexus_focus_project_tasks');
+            const localTasks: ProjectTask[] = localTasksRaw ? JSON.parse(localTasksRaw) : [];
+            if (localTasks.length > 0) {
+              localTasks.forEach((t) => {
+                if (t.id !== undefined) {
+                  setDoc(doc(db, 'users', activeUid, 'project_tasks', String(t.id)), {
+                    ...t,
+                    updatedAt: serverTimestamp(),
+                  }, { merge: true }).catch(() => {});
+                }
+              });
+            }
+          } catch {
+            // Ignora erro local
+          }
+          return;
+        }
+
+        const cloudTasks: ProjectTask[] = [];
+        snap.forEach((d) => {
+          const data = d.data() || {};
+          cloudTasks.push({
+            id: d.id,
+            projectId: String(data.projectId || ''),
+            title: String(data.title || 'Tarefa'),
+            group: (data.group as ProjectTask['group']) || 'today',
+            status: (data.status as ProjectTask['status']) || 'todo',
+            priority: (data.priority as ProjectTask['priority']) || 'medium',
+            tag: String(data.tag || 'Geral'),
+            date: String(data.date || 'Hoje'),
+            completedAt: data.completedAt,
+          });
+        });
+        setTasks(cloudTasks);
+      },
+      (err) => {
+        console.warn('[TabProjetos] Aviso ao sincronizar tarefas de projetos do Firestore:', err);
+      }
+    );
+
+    return () => {
+      unsubProj();
+      unsubTasks();
+    };
+  }, [activeUid]);
+
+  // Sincronizar com localStorage (cache offline rápido)
   useEffect(() => {
     try {
       accountStorage.setItem('nexus_focus_projects_list', JSON.stringify(projects));
@@ -205,11 +311,19 @@ export function TabProjetos({ user, onTabChange }: TabProjetosProps) {
     setTasks(prev => prev.map(t => {
       if (t.id === taskId) {
         const isDone = t.status === 'done';
-        return {
+        const updated: ProjectTask = {
           ...t,
           status: isDone ? 'todo' : 'done',
           completedAt: !isDone ? new Date().toISOString() : undefined
         };
+        if (activeUid) {
+          setDoc(doc(db, 'users', activeUid, 'project_tasks', String(taskId)), {
+            ...updated,
+            completedAt: updated.completedAt || null,
+            updatedAt: serverTimestamp(),
+          }, { merge: true }).catch(() => {});
+        }
+        return updated;
       }
       return t;
     }));
@@ -221,8 +335,9 @@ export function TabProjetos({ user, onTabChange }: TabProjetosProps) {
     e.preventDefault();
     if (!quickTitle.trim()) return;
 
+    const taskIdStr = `ptask-${Date.now()}`;
     const newTask: ProjectTask = {
-      id: Date.now(),
+      id: taskIdStr,
       projectId: selectedProject.id,
       title: quickTitle.trim(),
       group: 'today',
@@ -233,6 +348,13 @@ export function TabProjetos({ user, onTabChange }: TabProjetosProps) {
     };
 
     setTasks(prev => [newTask, ...prev]);
+    if (activeUid) {
+      setDoc(doc(db, 'users', activeUid, 'project_tasks', taskIdStr), {
+        ...newTask,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }).catch(() => {});
+    }
     setQuickTitle('');
     setQuickDate('');
     setIsQuickAddOpen(false);
@@ -255,6 +377,13 @@ export function TabProjetos({ user, onTabChange }: TabProjetosProps) {
     };
 
     setProjects(prev => [newProj, ...prev]);
+    if (activeUid) {
+      setDoc(doc(db, 'users', activeUid, 'projects', newProj.id), {
+        ...newProj,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }).catch(() => {});
+    }
     setSelectedProjectId(newProj.id);
     setNewProjectName('');
     setNewProjectDesc('');
@@ -272,8 +401,15 @@ export function TabProjetos({ user, onTabChange }: TabProjetosProps) {
     const confirmed = window.confirm(`Deseja excluir o projeto "${selectedProject.name}" e todas as suas tarefas?`);
     if (!confirmed) return;
 
+    const orphanTaskIds = tasks.filter(t => t.projectId === projId).map(t => String(t.id));
     setProjects(prev => prev.filter(p => p.id !== projId));
     setTasks(prev => prev.filter(t => t.projectId !== projId));
+    if (activeUid) {
+      deleteDoc(doc(db, 'users', activeUid, 'projects', projId)).catch(() => {});
+      orphanTaskIds.forEach(tid => {
+        deleteDoc(doc(db, 'users', activeUid, 'project_tasks', tid)).catch(() => {});
+      });
+    }
     const nextProj = projects.find(p => p.id !== projId);
     if (nextProj) setSelectedProjectId(nextProj.id);
     showNotification('Projeto excluído.');
@@ -297,6 +433,20 @@ export function TabProjetos({ user, onTabChange }: TabProjetosProps) {
 
     setProjects(prev => [duplicatedProj, ...prev]);
     setTasks(prev => [...prev, ...duplicatedTasks]);
+    if (activeUid) {
+      setDoc(doc(db, 'users', activeUid, 'projects', duplicatedProj.id), {
+        ...duplicatedProj,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }).catch(() => {});
+      duplicatedTasks.forEach(dt => {
+        setDoc(doc(db, 'users', activeUid, 'project_tasks', String(dt.id)), {
+          ...dt,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      });
+    }
     setSelectedProjectId(duplicatedProj.id);
     showNotification(`Projeto duplicado com sucesso!`);
   };

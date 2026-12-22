@@ -1042,10 +1042,37 @@ async function applyApprovedPayment(payment: any, expectedUid?: string) {
 async function startServer() {
   const app = express();
   const PORT = process.env.PORT || 3000;
+  process.env.PORT = String(PORT);
 
   // Inicializa a coleção de cupons no Firestore (NEXUSELITE, FOCUS50)
   initCouponsCollection().catch((err) => {
     console.error("[Firestore] Erro ao inicializar cupons:", err);
+  });
+
+  // Monta o servidor MCP (Streamable HTTP stateless em /mcp + OAuth 2.1 /.well-known/* e /oauth/* + /mcp/health)
+  // ANTES dos middlewares globais de CORS e express.json(10mb), preservando a validação estrita de Origin e limite de 256kb do MCP.
+  const mcpHttpModulePath = "./mcp-server/src/httpApp.js";
+  const { mountMcpRoutes } = (await import(mcpHttpModulePath)) as {
+    mountMcpRoutes: (
+      targetApp: express.Express,
+      options?: {
+        includeRootHealth?: boolean;
+        firebaseServices?: {
+          app: App;
+          db: ReturnType<typeof getFirestore>;
+          auth: ReturnType<typeof getAuth>;
+        };
+      }
+    ) => void;
+  };
+
+  mountMcpRoutes(app, {
+    includeRootHealth: false,
+    firebaseServices: {
+      app: adminApp,
+      db: adminDb,
+      auth: adminAuth,
+    },
   });
 
   app.use(cors({ origin: true, credentials: true }));
